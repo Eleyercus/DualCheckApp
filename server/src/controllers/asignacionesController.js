@@ -121,19 +121,33 @@ const crearAsignacion = async (req, res) => {
       })
     }
 
-    // Verificar que no tenga ya una asignación activa EN ESTE periodo
-    const [yaAsignado] = await db.query(
-      'SELECT id FROM asignaciones WHERE id_estudiante = ? AND id_periodo = ? AND estatus = ?',
-      [id_estudiante, idPeriodo, 'activa']
-    )
-    if (yaAsignado.length > 0) {
-      return res.status(400).json({ error: `El estudiante ya tiene un asesor asignado en el periodo ${periodoActivo[0].nombre}` })
+    // Un estudiante solo puede tener una asignación activa, en cualquier periodo:
+    // si sigue activa la de un periodo anterior, primero hay que cerrarlo o concluirla
+    const yaAsignadoMensaje = async () => {
+      const [activa] = await db.query(`
+        SELECT p.id AS id_periodo, p.nombre FROM asignaciones a JOIN periodos p ON a.id_periodo = p.id
+        WHERE a.id_estudiante = ? AND a.estatus = 'activa' LIMIT 1
+      `, [id_estudiante])
+      if (activa.length === 0) return null
+      return activa[0].id_periodo === idPeriodo
+        ? `El estudiante ya tiene un asesor asignado en el periodo ${activa[0].nombre}`
+        : `El estudiante sigue con una asignación activa en el periodo ${activa[0].nombre}. Cierra ese periodo o concluye su asignación antes de asignarlo de nuevo.`
     }
+    const mensajeAsignado = await yaAsignadoMensaje()
+    if (mensajeAsignado) return res.status(400).json({ error: mensajeAsignado })
 
-    await db.query(
-      'INSERT INTO asignaciones (id_estudiante, id_docente, id_periodo) VALUES (?, ?, ?)',
-      [id_estudiante, id_docente, idPeriodo]
-    )
+    try {
+      await db.query(
+        'INSERT INTO asignaciones (id_estudiante, id_docente, id_periodo) VALUES (?, ?, ?)',
+        [id_estudiante, id_docente, idPeriodo]
+      )
+    } catch (err) {
+      // Otra petición simultánea lo asignó primero (índice único uq_estudiante_activa)
+      if (err.code === 'ER_DUP_ENTRY') {
+        return res.status(400).json({ error: (await yaAsignadoMensaje()) || 'El estudiante ya tiene un asesor asignado' })
+      }
+      throw err
+    }
 
     await db.query(
       'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',
@@ -159,7 +173,11 @@ const cancelarAsignacion = async (req, res) => {
       return res.status(400).json({ error: `La asignación ya está ${asignacion[0].estatus}; solo se pueden cancelar asignaciones activas.` })
     }
 
-    await db.query('UPDATE asignaciones SET estatus = ? WHERE id = ?', ['cancelada', id])
+    // Condicional: si otra petición la cambió mientras tanto, no se registra dos veces
+    const [cambio] = await db.query("UPDATE asignaciones SET estatus = 'cancelada' WHERE id = ? AND estatus = 'activa'", [id])
+    if (cambio.affectedRows === 0) {
+      return res.status(400).json({ error: 'La asignación ya no está activa; solo se pueden cancelar asignaciones activas.' })
+    }
 
     await db.query(
       'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',
@@ -182,7 +200,10 @@ const concluirAsignacion = async (req, res) => {
       return res.status(404).json({ error: 'Asignación activa no encontrada' })
     }
 
-    await db.query('UPDATE asignaciones SET estatus = ? WHERE id = ?', ['concluida', id])
+    const [cambio] = await db.query("UPDATE asignaciones SET estatus = 'concluida' WHERE id = ? AND estatus = 'activa'", [id])
+    if (cambio.affectedRows === 0) {
+      return res.status(404).json({ error: 'Asignación activa no encontrada' })
+    }
 
     await db.query(
       'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',

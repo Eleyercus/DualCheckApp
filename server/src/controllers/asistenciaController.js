@@ -93,6 +93,29 @@ const validarAsignacion = async (req, res) => {
   }
 }
 
+// Marca la confirmación del docente para (asignación, semana) de forma atómica.
+// Devuelve true si este llamado la marcó y false si ya estaba marcada.
+// El índice único uq_asignacion_semana garantiza una sola fila aunque lleguen
+// dos peticiones al mismo tiempo: la que pierde la carrera recibe ER_DUP_ENTRY.
+// `ejecutor` puede ser el pool o una conexión dentro de una transacción.
+const marcarSemanaDocente = async (ejecutor, id_asignacion, semana) => {
+  const [actualizada] = await ejecutor.query(
+    'UPDATE asistencia SET confirmacion_docente = 1, fecha_docente = NOW() WHERE id_asignacion = ? AND semana = ? AND confirmacion_docente = 0',
+    [id_asignacion, semana]
+  )
+  if (actualizada.affectedRows > 0) return true
+  try {
+    await ejecutor.query(
+      'INSERT INTO asistencia (id_asignacion, semana, confirmacion_docente, fecha_docente) VALUES (?, ?, 1, NOW())',
+      [id_asignacion, semana]
+    )
+    return true
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return false
+    throw err
+  }
+}
+
 // Calcula la semana actual (1-13) del periodo al que pertenece una asignación,
 // usando la fecha_inicio real del periodo configurado por el admin
 const calcularSemanaActual = async (id_asignacion) => {
@@ -170,25 +193,8 @@ const registrarAsistenciaDocente = async (req, res) => {
       return res.status(400).json({ error: 'Debes validar la asignación antes de registrar asistencia' })
     }
 
-    const [existente] = await db.query(
-      'SELECT id, confirmacion_docente FROM asistencia WHERE id_asignacion = ? AND semana = ?',
-      [id_asignacion, semanaNum]
-    )
-
-    if (existente.length > 0 && existente[0].confirmacion_docente) {
+    if (!(await marcarSemanaDocente(db, id_asignacion, semanaNum))) {
       return res.status(400).json({ error: 'La asistencia de esta semana ya fue registrada' })
-    }
-
-    if (existente.length > 0) {
-      await db.query(
-        'UPDATE asistencia SET confirmacion_docente = 1, fecha_docente = NOW() WHERE id = ?',
-        [existente[0].id]
-      )
-    } else {
-      await db.query(
-        'INSERT INTO asistencia (id_asignacion, semana, confirmacion_docente, fecha_docente) VALUES (?, ?, 1, NOW())',
-        [id_asignacion, semanaNum]
-      )
     }
 
     await db.query(
@@ -248,21 +254,6 @@ const solicitarCorreccion = async (req, res) => {
       return res.status(400).json({ error: `La semana ${semanaNum} ya está registrada; no necesita corrección.` })
     }
 
-    // detalle es JSON en texto: se revisan las solicitudes del docente para evitar duplicados
-    const [solicitudes] = await db.query(
-      "SELECT detalle FROM bitacora WHERE accion = 'SOLICITUD_CORRECCION' AND id_usuario = ?",
-      [req.usuario.id]
-    )
-    const pendiente = solicitudes.some(r => {
-      try {
-        const d = JSON.parse(r.detalle)
-        return String(d.id_asignacion) === String(id_asignacion) && Number(d.semana) === semanaNum && d.estatus === 'PENDIENTE'
-      } catch { return false }
-    })
-    if (pendiente) {
-      return res.status(400).json({ error: `Ya hay una solicitud pendiente para la semana ${semanaNum}; espera a que el administrador la revise.` })
-    }
-
     const est = asignacion[0]
     const detalle = JSON.stringify({
       tipo: 'SOLICITUD_CORRECCION_ASISTENCIA',
@@ -275,10 +266,40 @@ const solicitarCorreccion = async (req, res) => {
       estatus: 'PENDIENTE'
     })
 
-    await db.query(
-      'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',
-      [req.usuario.id, 'SOLICITUD_CORRECCION', 'asistencia', detalle]
-    )
+    // La revisión de duplicados y el insert van en una transacción que bloquea la
+    // fila de la asignación: dos solicitudes simultáneas se atienden una tras otra
+    const conn = await db.getConnection()
+    try {
+      await conn.beginTransaction()
+      await conn.query('SELECT id FROM asignaciones WHERE id = ? FOR UPDATE', [id_asignacion])
+
+      // detalle es JSON en texto: se revisan las solicitudes del docente para evitar duplicados
+      const [solicitudes] = await conn.query(
+        "SELECT detalle FROM bitacora WHERE accion = 'SOLICITUD_CORRECCION' AND id_usuario = ?",
+        [req.usuario.id]
+      )
+      const pendiente = solicitudes.some(r => {
+        try {
+          const d = JSON.parse(r.detalle)
+          return String(d.id_asignacion) === String(id_asignacion) && Number(d.semana) === semanaNum && d.estatus === 'PENDIENTE'
+        } catch { return false }
+      })
+      if (pendiente) {
+        await conn.rollback()
+        return res.status(400).json({ error: `Ya hay una solicitud pendiente para la semana ${semanaNum}; espera a que el administrador la revise.` })
+      }
+
+      await conn.query(
+        'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',
+        [req.usuario.id, 'SOLICITUD_CORRECCION', 'asistencia', detalle]
+      )
+      await conn.commit()
+    } catch (err) {
+      await conn.rollback()
+      throw err
+    } finally {
+      conn.release()
+    }
 
     res.json({
       mensaje: `Solicitud enviada correctamente. El administrador revisará el registro de la semana ${semanaNum} para ${est.est_nombre} ${est.est_apellido_p}.`
@@ -289,114 +310,80 @@ const solicitarCorreccion = async (req, res) => {
   }
 }
 
-// Aprobar solicitud de corrección (solo administrador)
-const aprobarCorreccion = async (req, res) => {
+// Procesa una solicitud de corrección PENDIENTE dentro de una transacción que
+// bloquea su fila de bitácora (SELECT ... FOR UPDATE): si llegan dos aprobaciones,
+// o una aprobación y un rechazo al mismo tiempo, solo la primera la procesa y la
+// otra recibe "ya fue procesada". `aplicar(conn, datos)` hace el cambio propio de
+// cada acción y devuelve el texto para el registro de bitácora.
+const procesarSolicitud = async (req, res, { accion, mensaje, aplicar, contexto }) => {
   const { id_bitacora } = req.params
-
+  let conn
   try {
-    const [registro] = await db.query(
-      'SELECT * FROM bitacora WHERE id = ? AND accion = ?',
+    conn = await db.getConnection()
+    await conn.beginTransaction()
+    const [registro] = await conn.query(
+      'SELECT * FROM bitacora WHERE id = ? AND accion = ? FOR UPDATE',
       [id_bitacora, 'SOLICITUD_CORRECCION']
     )
-
     if (registro.length === 0) {
+      await conn.rollback()
       return res.status(404).json({ error: 'Solicitud no encontrada' })
     }
 
     const datos = JSON.parse(registro[0].detalle)
-
     if (datos.estatus !== 'PENDIENTE') {
+      await conn.rollback()
       return res.status(400).json({ error: 'Esta solicitud ya fue procesada' })
     }
 
-    // Registrar la asistencia retroactiva
-    const [existente] = await db.query(
-      'SELECT id, confirmacion_docente FROM asistencia WHERE id_asignacion = ? AND semana = ?',
-      [datos.id_asignacion, datos.semana]
+    const textoBitacora = await aplicar(conn, datos)
+    await conn.query('UPDATE bitacora SET detalle = ? WHERE id = ?', [JSON.stringify(datos), id_bitacora])
+    await conn.query(
+      'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',
+      [req.usuario.id, accion, 'asistencia', textoBitacora]
     )
+    await conn.commit()
+    res.json({ mensaje })
+  } catch (error) {
+    if (conn) await conn.rollback().catch(() => {})
+    console.error(`Error ${contexto}:`, error)
+    res.status(500).json({ error: 'Error interno del servidor' })
+  } finally {
+    if (conn) conn.release()
+  }
+}
 
-    if (existente.length > 0) {
-      if (!existente[0].confirmacion_docente) {
-        await db.query(
-          'UPDATE asistencia SET confirmacion_docente = 1, fecha_docente = NOW() WHERE id = ?',
-          [existente[0].id]
-        )
-      }
-    } else {
-      await db.query(
-        'INSERT INTO asistencia (id_asignacion, semana, confirmacion_docente, fecha_docente) VALUES (?, ?, 1, NOW())',
-        [datos.id_asignacion, datos.semana]
-      )
-    }
-
-    // Actualizar la solicitud en bitácora como aprobada
+// Aprobar solicitud de corrección (solo administrador)
+const aprobarCorreccion = (req, res) => procesarSolicitud(req, res, {
+  accion: 'APROBACION_CORRECCION',
+  mensaje: 'Corrección aprobada y asistencia registrada retroactivamente',
+  contexto: 'aprobando corrección',
+  aplicar: async (conn, datos) => {
+    // Registrar la asistencia retroactiva (si ya estaba marcada, no cambia nada)
+    await marcarSemanaDocente(conn, datos.id_asignacion, datos.semana)
     datos.estatus = 'APROBADA'
     datos.aprobada_por = req.usuario.correo
     datos.fecha_aprobacion = new Date().toISOString()
-
-    await db.query(
-      'UPDATE bitacora SET detalle = ? WHERE id = ?',
-      [JSON.stringify(datos), id_bitacora]
-    )
-
-    await db.query(
-      'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',
-      [req.usuario.id, 'APROBACION_CORRECCION', 'asistencia',
-        `Corrección aprobada: semana ${datos.semana} para asignación ${datos.id_asignacion}. Motivo original: ${datos.motivo}`]
-    )
-
-    res.json({ mensaje: 'Corrección aprobada y asistencia registrada retroactivamente' })
-  } catch (error) {
-    console.error('Error aprobando corrección:', error)
-    res.status(500).json({ error: 'Error interno del servidor' })
+    return `Corrección aprobada: semana ${datos.semana} para asignación ${datos.id_asignacion}. Motivo original: ${datos.motivo}`
   }
-}
+})
 
 // Rechazar solicitud de corrección (solo administrador)
-const rechazarCorreccion = async (req, res) => {
-  const { id_bitacora } = req.params
-  const { motivo_rechazo } = req.body
-
-  try {
-    const [registro] = await db.query(
-      'SELECT * FROM bitacora WHERE id = ? AND accion = ?',
-      [id_bitacora, 'SOLICITUD_CORRECCION']
-    )
-
-    if (registro.length === 0) {
-      return res.status(404).json({ error: 'Solicitud no encontrada' })
-    }
-
-    const datos = JSON.parse(registro[0].detalle)
-
-    if (datos.estatus !== 'PENDIENTE') {
-      return res.status(400).json({ error: 'Esta solicitud ya fue procesada' })
-    }
-
+const rechazarCorreccion = (req, res) => procesarSolicitud(req, res, {
+  accion: 'RECHAZO_CORRECCION',
+  mensaje: 'Solicitud de corrección rechazada',
+  contexto: 'rechazando corrección',
+  aplicar: async (conn, datos) => {
+    const { motivo_rechazo } = req.body || {}
     datos.estatus = 'RECHAZADA'
     datos.rechazada_por = req.usuario.correo
     datos.fecha_rechazo = new Date().toISOString()
-    if (motivo_rechazo && motivo_rechazo.trim()) {
+    if (typeof motivo_rechazo === 'string' && motivo_rechazo.trim()) {
       datos.motivo_rechazo = motivo_rechazo.trim()
     }
-
-    await db.query(
-      'UPDATE bitacora SET detalle = ? WHERE id = ?',
-      [JSON.stringify(datos), id_bitacora]
-    )
-
-    await db.query(
-      'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',
-      [req.usuario.id, 'RECHAZO_CORRECCION', 'asistencia',
-        `Corrección rechazada: semana ${datos.semana} para asignación ${datos.id_asignacion}. Motivo original: ${datos.motivo}`]
-    )
-
-    res.json({ mensaje: 'Solicitud de corrección rechazada' })
-  } catch (error) {
-    console.error('Error rechazando corrección:', error)
-    res.status(500).json({ error: 'Error interno del servidor' })
+    return `Corrección rechazada: semana ${datos.semana} para asignación ${datos.id_asignacion}. Motivo original: ${datos.motivo}`
   }
-}
+})
 
 // Obtener solicitudes de corrección pendientes (solo administrador)
 const getSolicitudesPendientes = async (req, res) => {
@@ -503,10 +490,14 @@ const confirmarAsistenciaEstudiante = async (req, res) => {
       return res.status(400).json({ error: 'Ya confirmaste tu asistencia esta semana' })
     }
 
-    await db.query(
-      'UPDATE asistencia SET confirmacion_estudiante = 1, fecha_estudiante = NOW() WHERE id = ?',
+    // Condicional: si llegan dos confirmaciones al mismo tiempo, solo una cuenta
+    const [confirmada] = await db.query(
+      'UPDATE asistencia SET confirmacion_estudiante = 1, fecha_estudiante = NOW() WHERE id = ? AND confirmacion_estudiante = 0',
       [existente[0].id]
     )
+    if (confirmada.affectedRows === 0) {
+      return res.status(400).json({ error: 'Ya confirmaste tu asistencia esta semana' })
+    }
 
     await db.query(
       'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',

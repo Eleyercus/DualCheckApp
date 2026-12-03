@@ -72,8 +72,8 @@ client/src/pages/{Login.jsx, admin/*, docente/Dashboard.jsx, estudiante/Dashboar
 2. Login: 5 intentos fallidos -> bloqueo 15 min (`intentos_fallidos`, `bloqueado_hasta`). Primer login obliga a cambiar contraseña (`requiere_cambio_password`).
 3. JWT del estudiante expira en **15 min**; docente y admin no expiran.
 4. Hay **un solo periodo activo** global. Periodos de ~4 meses (3/año). La semana actual se calcula desde `periodos.fecha_inicio` (1..13; 0 si aún no inicia). Ver `calcularSemanaActual` en `asistenciaController.js`.
-5. Asignar un estudiante exige los 3 requisitos documentales (`req_datos_estadia`, `req_carta_no_adeudo`, `req_carta_servicios`) y no tener otra asignación `activa` en el periodo.
-6. Asistencia por (asignación, semana): `confirmacion_docente` y `confirmacion_estudiante`.
+5. Asignar un estudiante exige los 3 requisitos documentales (`req_datos_estadia`, `req_carta_no_adeudo`, `req_carta_servicios`) y no tener otra asignación `activa` en ningún periodo (índice único `uq_estudiante_activa`; para reasignar en un periodo nuevo primero se cierra el anterior o se concluye la asignación).
+6. Asistencia por (asignación, semana), una sola fila (`uq_asignacion_semana`): `confirmacion_docente` y `confirmacion_estudiante`. Las escrituras concurrentes se resuelven con updates condicionales o `SELECT ... FOR UPDATE`; no basta revisar antes de insertar.
 7. **Correcciones**: el docente solicita (semana pasada, motivo >= 10 caracteres). La solicitud se guarda en `bitacora` (accion `SOLICITUD_CORRECCION`, `detalle` = JSON con `estatus` PENDIENTE/APROBADA/RECHAZADA). El admin aprueba (crea/actualiza la fila de asistencia retroactiva) o rechaza.
 8. Restricción por IP del estudiante (`IP_EQUIPO_ESTUDIANTE`): aplica al login de estudiantes y a sus endpoints de confirmación. Vacía = deshabilitada.
 9. Los "rezagados" (estudiantes que entran tarde) usan el flujo de correcciones; no hay fechas de inicio por asignación (limitación de diseño aceptada).
