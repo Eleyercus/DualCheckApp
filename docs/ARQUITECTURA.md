@@ -18,8 +18,8 @@ Navegador (React SPA, :5173) --HTTP/JSON + Bearer JWT--> Express (:3001) --mysql
 | `estudiantes` | Matrícula, datos, requisitos `req_*`, estatus, FK a `usuarios` |
 | `empresas_estadia` | Empresa donde el estudiante realiza la estadía |
 | `periodos` | Cuatrimestre: `fecha_inicio`, `fecha_fin`, `activo`, `creado_por` (INT NOT NULL, FK `usuarios`) |
-| `asignaciones` | estudiante–docente–periodo; `estatus` ENUM(`activa`,`concluida`,`cancelada`); `validada_por_docente` |
-| `asistencia` | por asignación y semana: `confirmacion_docente`, `confirmacion_estudiante` y sus fechas |
+| `asignaciones` | estudiante–docente–periodo; `estatus` ENUM(`activa`,`concluida`,`cancelada`); `validada_por_docente`; columna generada `activa_unica` + `UNIQUE (id_estudiante, activa_unica)`: una sola asignación activa por estudiante en todo el sistema |
+| `asistencia` | por asignación y semana: `confirmacion_docente`, `confirmacion_estudiante` y sus fechas; `UNIQUE (id_asignacion, semana)` |
 | `bitacora` | Auditoría y almacén de solicitudes de corrección (JSON en `detalle`) |
 
 Nota: Diego agregó manualmente `sede` y `tipo_contrato` en su BD local; **no están en `schema.sql`**. Se formalizarán cuando se definan los reportes extra del Prof. Felipe.

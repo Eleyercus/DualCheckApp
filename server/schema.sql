@@ -144,7 +144,12 @@ CREATE TABLE `asignaciones` (
   `fecha_asignacion` datetime DEFAULT CURRENT_TIMESTAMP,
   `validada_por_docente` tinyint(1) DEFAULT '0',
   `estatus` enum('activa','concluida','cancelada') COLLATE utf8mb4_unicode_ci DEFAULT 'activa',
+  -- 1 si la asignación está activa, NULL si no: con el índice único de abajo, un
+  -- estudiante solo puede tener UNA asignación activa (en cualquier periodo),
+  -- aunque lleguen dos peticiones al mismo tiempo
+  `activa_unica` tinyint GENERATED ALWAYS AS (IF(`estatus` = 'activa', 1, NULL)) STORED,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_estudiante_activa` (`id_estudiante`, `activa_unica`),
   KEY `id_estudiante` (`id_estudiante`),
   KEY `id_docente` (`id_docente`),
   KEY `fk_asignacion_periodo` (`id_periodo`),
@@ -164,6 +169,8 @@ CREATE TABLE `asistencia` (
   `confirmacion_estudiante` tinyint(1) DEFAULT '0',
   `fecha_estudiante` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
+  -- Una sola fila por semana de cada asignación (evita duplicados por doble envío)
+  UNIQUE KEY `uq_asignacion_semana` (`id_asignacion`, `semana`),
   KEY `id_asignacion` (`id_asignacion`),
   CONSTRAINT `asistencia_ibfk_1` FOREIGN KEY (`id_asignacion`) REFERENCES `asignaciones` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

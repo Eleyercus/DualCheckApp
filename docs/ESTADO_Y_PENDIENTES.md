@@ -17,6 +17,8 @@ Corte: 2026-10-26 (HEAD `80cecd6`, rama `main`). Avance estimado: ~85 %.
 - Verificado E2E desde BD vacía (schema + seed + login + PDF + correcciones + IP) en sandbox con MariaDB.
 - Corregidos (rama `fix/bugs-criticos-despliegue`): reportes usaban `localhost:3001` fijo en vez de `VITE_API_URL`; usuarios dados de baja podían iniciar sesión (y sus tokens sin expiración seguían válidos); crear un periodo lo dejaba activo junto con el anterior. En una BD que ya tenga dos periodos activos, activar de nuevo el correcto desde el panel deja solo ese.
 
+- Corregidos (rama `fix/carreras-duplicados`, auditoría 2026-12-03 QA-01, QA-02 y QA-03): peticiones simultáneas duplicaban asignaciones, semanas de asistencia, solicitudes y aprobaciones de corrección; un estudiante podía quedar con dos asignaciones activas al cambiar de periodo. Las bases creadas antes de este cambio necesitan `node scripts/migrar_restricciones_unicas.js`.
+
 ## En curso: instalación en PC de equipo / servidor Windows
 
 Estado en la PC de un compañero (`C:\DualCheckApp`): pm2 con backend en línea; fallaba `Access denied for user 'dualcheck'@'localhost'`. Falta confirmar:
