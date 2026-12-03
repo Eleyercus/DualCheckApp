@@ -193,13 +193,31 @@ function Inicializar-MySQL([string]$Bin) {
   New-Item -ItemType Directory -Force (Split-Path $ini -Parent) | Out-Null
   $ini_contenido = "[mysqld]`nbasedir=$($base.Replace('\','/'))`ndatadir=$($datos.Replace('\','/'))`nport=3306`ncharacter-set-server=utf8mb4`ncollation-server=utf8mb4_unicode_ci`n"
   Escribir-Archivo $ini $ini_contenido
+  # Lo que imprimen los programas se manda a la pantalla (Out-Host): si se quedara
+  # en la salida de la funcion, se mezclaria con el nombre del servicio que devuelve
   if (-not (Test-Path $datos)) {
     Write-Info 'Inicializando la carpeta de datos de MySQL...'
-    Invoke-Nativo (Join-Path $Bin 'mysqld.exe') @("--defaults-file=$ini", '--initialize-insecure', '--console')
+    Invoke-Nativo (Join-Path $Bin 'mysqld.exe') @("--defaults-file=$ini", '--initialize-insecure', '--console') | Out-Host
   }
   Write-Info 'Registrando el servicio MySQL...'
-  Invoke-Nativo (Join-Path $Bin 'mysqld.exe') @('--install', 'MySQL', "--defaults-file=$ini")
+  Invoke-Nativo (Join-Path $Bin 'mysqld.exe') @('--install', 'MySQL', "--defaults-file=$ini") | Out-Host
   return 'MySQL'
+}
+
+# En Windows 10, PowerShell como administrador a veces no encuentra winget aunque
+# App Installer este instalado: no queda en el PATH de esa sesion. Se busca el
+# ejecutable en las rutas conocidas y se devuelve la ruta completa (o $null).
+function Buscar-Winget {
+  $cmd = Get-Command winget -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  $candidatos = @(Resolve-Path 'C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe' -ErrorAction SilentlyContinue |
+    Sort-Object { [version]($_.Path -replace '^.*DesktopAppInstaller_([\d.]+)_.*$', '$1') } -Descending |
+    ForEach-Object { $_.Path })
+  $candidatos += (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\winget.exe')
+  foreach ($c in $candidatos) {
+    if ($c -and (Test-Path $c)) { return $c }
+  }
+  return $null
 }
 
 # --- Pasos -------------------------------------------------------------------
@@ -231,14 +249,17 @@ function Paso-Programas {
   if (-not (Buscar-BinMySQL)) { $faltan += @{ Nombre = 'MySQL Server'; Id = 'Oracle.MySQL' } }
 
   if ($faltan.Count -gt 0) {
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    $winget = Buscar-Winget
+    if (-not $winget) {
       throw "Faltan: $(($faltan | ForEach-Object { $_.Nombre }) -join ', '). No hay winget: instalalos a mano (ver DEPLOY.md) y vuelve a ejecutar."
     }
+    Write-Info "winget: $winget"
     Write-Info "Se instalaran con winget: $(($faltan | ForEach-Object { $_.Nombre }) -join ', ')"
     if (-not (Confirmar 'Al continuar aceptas sus licencias. Continuar?')) { throw 'Instalacion cancelada.' }
     foreach ($p in $faltan) {
       Write-Info "Instalando $($p.Nombre)..."
-      & winget install --id $p.Id -e --silent --accept-package-agreements --accept-source-agreements
+      # Out-Host: la salida de winget no debe mezclarse con la ruta de MySQL que devuelve este paso
+      & $winget install --id $p.Id -e --silent --accept-package-agreements --accept-source-agreements | Out-Host
       if ($LASTEXITCODE -ne 0) { Write-Aviso "winget termino con codigo $LASTEXITCODE para $($p.Nombre)" }
     }
     Actualizar-Path
@@ -266,7 +287,9 @@ function Paso-MySQL([string]$Bin) {
   if (-not $servicio) {
     Write-Aviso 'MySQL esta instalado pero sin servicio. Lo configuro.'
     $nombre = Inicializar-MySQL $Bin
-    $servicio = Get-Service $nombre
+    $servicio = Get-Service -Name $nombre -ErrorAction SilentlyContinue
+    if (-not $servicio) { $servicio = Buscar-ServicioMySQL }
+    if (-not $servicio) { throw 'No se pudo registrar el servicio de MySQL. Revisa el mensaje de arriba y vuelve a ejecutar el script.' }
     $recienInicializado = $true
   }
   Set-Service $servicio.Name -StartupType Automatic
@@ -472,11 +495,11 @@ function Paso-Verificar([string]$Ip) {
   for ($i = 0; $i -lt 10 -and -not $api; $i++) {
     try { $api = Invoke-RestMethod 'http://localhost:3001/' -TimeoutSec 3 } catch { Start-Sleep -Seconds 1 }
   }
-  if ($api) { Write-Ok "API: $($api.mensaje)" } else { Write-Aviso 'La API no responde. Revisa: pm2 logs dualcheck-api --lines 50' }
+  if ($api) { Write-Ok "API: $($api.mensaje)" } else { Write-Aviso 'La API no responde. Revisa: pm2.cmd logs dualcheck-api --lines 50' }
   try {
     $web = Invoke-WebRequest 'http://localhost:5173/' -UseBasicParsing -TimeoutSec 5
     Write-Ok "Web: HTTP $($web.StatusCode)"
-  } catch { Write-Aviso 'El cliente web no responde. Revisa: pm2 logs dualcheck-web --lines 50' }
+  } catch { Write-Aviso 'El cliente web no responde. Revisa: pm2.cmd logs dualcheck-web --lines 50' }
 }
 
 # --- Principal ---------------------------------------------------------------
@@ -510,7 +533,7 @@ function Main {
     Write-Host "  App:            http://${ip}:5173"
     Write-Host "  Codigo:         $Ruta"
     Write-Host "  Respaldos:      $CarpetaRespaldos (diario a las $HoraRespaldo)"
-    Write-Host '  Comandos pm2:   usa PowerShell como administrador (pm2 list, pm2 logs)'
+    Write-Host '  Comandos pm2:   PowerShell como administrador, con .cmd (pm2.cmd list, pm2.cmd logs)'
     Write-Host ''
     Write-Host '  Falta hacer a mano:' -ForegroundColor Yellow
     Write-Host "   1. Pide a TI que la IP $ip sea fija (o reserva DHCP)."
