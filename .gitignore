@@ -2,3 +2,6 @@ node_modules/
 .env
 *.log
 dist/
+# Respaldo del servidor (respaldo.cnf contiene la contrasena de la BD)
+respaldo.cnf
+respaldo.ps1

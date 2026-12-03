@@ -6,7 +6,76 @@ Instala DualCheck UT en la computadora de la universidad que hará de servidor e
 - Cada bloque es un comando. Cópialos uno por uno.
 - Errores conocidos de Windows y su solución: [`docs/DESPLIEGUE_Y_WINDOWS.md`](docs/DESPLIEGUE_Y_WINDOWS.md).
 
+Hay dos formas de instalar. Haz **una** de las dos:
+
+- **Instalación automática** (recomendada): un script hace todo y solo te pide contraseñas y confirmaciones.
+- **Instalación manual** (pasos 0 a 12): los mismos pasos, uno por uno. Úsala si el script falla en algún paso o si quieres entender cada cosa.
+
 ---
+
+## Instalación automática
+
+El script [`scripts/instalar_servidor.ps1`](scripts/instalar_servidor.ps1) hace los pasos 1 a 10 de la instalación manual y verifica que la API y la web respondan.
+
+### Qué hace solo
+
+- Configura la zona horaria y desactiva la suspensión.
+- Instala Git, Node.js y MySQL con `winget` (te pide confirmar sus licencias).
+- Deja MySQL en inicio automático. Si MySQL quedó instalado sin configurar, crea su servicio.
+- Clona el repo en `C:\DualCheckApp` (o descarga los cambios si ya existe).
+- Crea la base con `schema.sql`. Si la base ya tiene tablas, **no** la vuelve a crear: aplica las migraciones y conserva los datos.
+- Crea el usuario `dualcheck` de MySQL, el archivo `server\.env` (sin BOM, con un `JWT_SECRET` aleatorio) y el administrador de la app.
+- Compila el cliente con la IP del servidor y levanta la API y la web con pm2.
+- Abre los puertos del firewall.
+- Crea la tarea de arranque al encender la PC y la de respaldo diario, y hace un respaldo de prueba.
+
+### Qué te pide a ti
+
+Las contraseñas no se ven al escribirlas y no quedan en el registro de la instalación.
+
+1. **La contraseña de `root` de MySQL.** Si MySQL es nuevo, te pide elegirla.
+2. **Una contraseña para el usuario `dualcheck` de la base.** No tienes que recordarla: queda guardada en `server\.env`. Debe tener 12 caracteres o más, con letras y números, sin espacios, comillas, `\`, `#`, `$` ni `` ` ``.
+3. **El correo y la contraseña del administrador de la app.**
+4. **Qué IP usarán los demás equipos.** Detecta las de la PC y propone primero la que tiene salida a la red.
+5. **La contraseña de tu usuario de Windows**, para que la app arranque aunque nadie inicie sesión.
+
+### Cómo ejecutarlo
+
+1. Abre PowerShell **como administrador**.
+2. Descarga el script:
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Invoke-WebRequest https://raw.githubusercontent.com/Eleyercus/DualCheckApp/main/scripts/instalar_servidor.ps1 -OutFile "$env:USERPROFILE\Downloads\instalar_servidor.ps1" -UseBasicParsing
+```
+
+3. Ejecútalo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\instalar_servidor.ps1"
+```
+
+Si ya tienes el repo clonado, también puedes ejecutar `C:\DualCheckApp\scripts\instalar_servidor.ps1` con el mismo comando.
+
+### Si algo falla
+
+- El script se detiene con un mensaje y guarda el registro en `C:\Users\<tu usuario>\dualcheck_instalacion_<fecha>.log`.
+- Corrige lo que indique y vuelve a ejecutarlo: los pasos ya hechos se saltan.
+- Si `winget` no puede instalar MySQL, instálalo con MySQL Installer (paso 1 de la instalación manual) y vuelve a ejecutar el script.
+
+### Al terminar
+
+Haz a mano lo que el script no puede hacer:
+
+- Confirmar con TI la IP fija.
+- La prueba de reinicio del paso 8.
+- Crear el periodo real (paso 10).
+- Copiar los respaldos fuera de la PC.
+
+Como pm2 quedó instalado desde una sesión de administrador, los comandos `pm2 list` y `pm2 logs` se ejecutan en **PowerShell como administrador**.
+
+---
+
+## Instalación manual
 
 ## 0. Antes de empezar
 
