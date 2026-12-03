@@ -1,170 +1,129 @@
-# DualCheck App
+# DualCheck UT
 
-Sistema web para gestionar el seguimiento de estudiantes en estadia, sus asignaciones docentes y el registro de asistencia. La aplicación separa el acceso por perfiles de administrador, docente y estudiante, y permite generar reportes en PDF y Excel.
+**Sistema de Validación de Estadías — Universidad Tecnológica de Cadereyta (UTCAD)**
 
-## Caracteristicas principales
+DualCheck UT valida la asistencia semanal de los estudiantes en estadía con **doble confirmación**: el docente asesor registra cada semana y el estudiante la confirma. Incluye carga masiva de estudiantes desde Excel, asignación de asesores, correcciones de semanas pasadas aprobadas por el administrador y reportes en PDF y Excel.
 
-- Autenticacion con JWT y control de acceso por perfil.
-- Gestion de estudiantes, docentes, periodos y asignaciones.
-- Registro y confirmacion de asistencia por semana.
-- Solicitudes de correccion de asistencia con aprobacion administrativa.
-- Exportacion de reportes en PDF y Excel.
-- Persistencia en MySQL.
-- Interfaz web desarrollada con React y Vite.
+La aplicación funciona dentro de la red local de la universidad y no depende de servicios externos.
 
-## Tecnologias
+## Documentación
 
-- **Cliente:** React, React Router, Axios y Vite.
-- **Servidor:** Node.js, Express, JWT, bcryptjs y Multer.
-- **Base de datos:** MySQL mediante `mysql2`.
-- **Paquetes:** pnpm.
+| Documento | Para quién | Contenido |
+|---|---|---|
+| [Manual de usuario](docs/MANUAL_DE_USUARIO.md) | Administradores, docentes y estudiantes | Uso de la aplicación por perfil, ciclo de un cuatrimestre, preguntas frecuentes |
+| [Manual de instalación](DEPLOY.md) | Responsable técnico | Instalación del servidor en Windows (automática con script o manual) |
+| [Manual de operación](docs/MANUAL_DE_OPERACION.md) | Responsable técnico y TI | Configuración, respaldos y restauración, cuentas, cambios frecuentes, actualizaciones, mantenimiento |
+| [Solución de problemas](docs/SOLUCION_DE_PROBLEMAS.md) | Administradores, responsable técnico y TI | Diagnóstico por síntoma y significado de cada mensaje de error |
+| [Ficha del servidor](docs/FICHA_DEL_SERVIDOR.md) | Responsable técnico | Plantilla para registrar los datos de la instalación (se llena fuera del repositorio) |
+| [Instalación local](docs/INSTALACION_LOCAL.md) | Equipo de desarrollo | Instalar la app en una PC o laptop con datos de prueba |
+| [Arquitectura](docs/ARQUITECTURA.md) | Equipo de desarrollo | Modelo de datos, API y flujos |
+| [Decisiones de diseño](docs/DECISIONES.md) | Equipo de desarrollo | Qué se decidió y por qué |
+| [Estado y pendientes](docs/ESTADO_Y_PENDIENTES.md) | Equipo de desarrollo | Avance, pendientes de producto y bloqueos |
+| [Trampas de Windows y PowerShell](docs/DESPLIEGUE_Y_WINDOWS.md) | Equipo de desarrollo | Errores ya vistos al instalar en Windows y su solución |
+| [Auditorías](docs/auditorias/) | Equipo de desarrollo | Resultados de las auditorías de calidad |
 
-## Requisitos
+## Funcionalidades
 
-- Node.js y pnpm instalados.
-- MySQL Server en ejecucion.
-- Acceso a una base de datos local llamada `dualcheck_db`.
+- Tres perfiles con permisos separados: **administrador**, **docente** y **estudiante**.
+- Inicio de sesión con JWT, bloqueo tras 5 intentos fallidos y cambio de contraseña obligatorio en el primer ingreso.
+- Periodos de 13 semanas con un solo periodo activo; la semana actual se calcula automáticamente.
+- Registro de estudiantes individual o por carga masiva desde Excel, con control de requisitos documentales.
+- Asignación de asesores con validación por parte del docente.
+- Asistencia semanal con doble confirmación y correcciones retroactivas aprobadas por el administrador.
+- Restricción opcional para que los estudiantes solo entren desde un equipo autorizado.
+- Reportes por periodo, docente y estudiante en PDF y Excel.
+- Bitácora de acciones relevantes.
 
-## Instalacion
+## Tecnologías
 
-> Guía paso a paso para Windows/PowerShell, con datos de prueba y guion de demostración: [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md).
+| Capa | Tecnología |
+|---|---|
+| Cliente | React 19, Vite, React Router, Axios |
+| Servidor | Node.js, Express, JWT, bcryptjs, Multer, ExcelJS, PDFKit |
+| Base de datos | MySQL 8 (`mysql2`) |
+| Producción | Windows, pm2, tareas programadas de Windows |
+| Paquetes | pnpm |
 
-1. Clona el repositorio y entra en el proyecto:
+## Desarrollo local
+
+Requisitos: Node.js LTS, pnpm y MySQL 8. La guía detallada para Windows está en [Instalación local](docs/INSTALACION_LOCAL.md).
+
+1. Clona el repositorio e instala las dependencias:
 
    ```bash
    git clone https://github.com/Eleyercus/DualCheckApp.git
-   cd DualCheckApp
+   cd DualCheckApp/server && pnpm install
+   cd ../client && pnpm install
    ```
 
-2. Instala las dependencias del servidor y del cliente:
+2. Crea la base de datos desde el esquema:
 
    ```bash
-   cd server
-   pnpm install
-
-   cd ../client
-   pnpm install
+   mysql -u root -p --default-character-set=utf8mb4 -e "source server/schema.sql"
    ```
 
-3. Crea la base de datos usando el esquema incluido:
-
-   ```bash
-   cd ..
-   mysql -u root -p < server/schema.sql
-   ```
-
-4. Crea `server/.env` con tus valores locales. No subas este archivo a GitHub:
+3. Crea `server/.env` (no se sube a GitHub):
 
    ```env
    PORT=3001
-   JWT_SECRET=una_clave_secreta_larga_y_local
+   JWT_SECRET=una_clave_larga_y_aleatoria
    DB_HOST=localhost
    DB_USER=root
    DB_PASSWORD=tu_password_de_mysql
    DB_NAME=dualcheck_db
+   IP_EQUIPO_ESTUDIANTE=
    ```
 
-   5. Genera un hash para la contraseña inicial y crea la primera cuenta de administrador:
+4. Crea un administrador de desarrollo y, si quieres, datos de prueba (desde `server/`):
 
-      ```bash
-      node -e "console.log(require('bcryptjs').hashSync('TU_PASSWORD_AQUI', 10))"
-      ```
-
-      Copia el hash resultante en esta sentencia y ejecútala desde MySQL:
-
-      ```sql
-      INSERT INTO usuarios (correo, password_hash, perfil, requiere_cambio_password)
-      VALUES ('admin@dualcheck.edu', '<PEGA_AQUI_EL_HASH>', 'administrador', 1);
-      ```
-
-   6. Para configurar el cliente en un despliegue donde la API no este en `localhost`, copia `client/.env.example` como `client/.env.production` y cambia la URL:
-
-   ```env
-   VITE_API_URL=http://IP_DEL_SERVIDOR:3001/api
+   ```bash
+   node scripts/crear_admin.js
+   node scripts/seed_datos_prueba.js
    ```
 
-## Ejecucion local
+   `crear_admin.js` sin argumentos crea `admin@dualcheck.edu` / `admin123`, **solo para desarrollo**. Los datos de prueba usan correos `@seed.local` y se eliminan con `server/scripts/limpiar_datos_prueba.sql`.
 
-Abre dos terminales desde la raiz del proyecto.
+5. Inicia el servidor y el cliente en dos terminales:
 
-Terminal del servidor:
+   ```bash
+   cd server && pnpm dev
+   cd client && pnpm dev
+   ```
 
-```bash
-cd server
-pnpm dev
-```
+   Abre `http://localhost:5173`. La API responde en `http://localhost:3001`.
 
-Terminal del cliente:
-
-```bash
-cd client
-pnpm dev
-```
-
-Luego abre la URL que muestre Vite, normalmente `http://localhost:5173`. La API queda disponible en `http://localhost:3001`.
-
-Para ejecutar el servidor sin Nodemon:
-
-```bash
-cd server
-pnpm start
-```
-
-## Datos de prueba
-
-Despues de crear un usuario administrador, puedes cargar datos de prueba para revisar los flujos principales:
-
-```bash
-cd server
-node scripts/seed_datos_prueba.js
-```
-
-El script es reutilizable y documenta en su propio archivo los correos de prueba que genera. Para limpiar esos datos, revisa `server/scripts/limpiar_datos_prueba.sql` antes de ejecutarlo.
-
-## Verificacion y compilacion
+### Verificación
 
 Desde `client/`:
 
 ```bash
 pnpm lint
 pnpm build
-pnpm preview
 ```
-
-Desde `server/` puedes comprobar que la API esta activa visitando `http://localhost:3001`; debe responder con un mensaje de funcionamiento.
 
 ## Estructura del proyecto
 
 ```text
-client/    Aplicacion React/Vite y vistas por perfil
-server/    API Express, autenticacion, controladores y rutas
-server/schema.sql
-           Esquema inicial de MySQL
-comandos.txt
-           Referencia de comandos frecuentes del proyecto
+client/                  Aplicación React (vistas por perfil, componentes, servicios)
+server/src/              API Express: rutas, controladores, middleware y configuración
+server/schema.sql        Esquema de la base de datos (fuente de verdad)
+server/scripts/          Crear administrador, datos de prueba, migraciones y limpieza
+scripts/                 Instalador automático del servidor Windows
+docs/                    Manuales y documentación técnica
+DEPLOY.md                Manual de instalación del servidor
 ```
-
-## Ayuda
-
-- Consulta primero [`comandos.txt`](comandos.txt) para las tareas habituales de desarrollo y Git.
-- Revisa [`server/schema.sql`](server/schema.sql) para conocer la estructura de la base de datos.
-- Revisa [`client/.env.example`](client/.env.example) para configurar la URL de la API en produccion.
-- Para reportar un problema o solicitar una mejora, utiliza los [Issues del repositorio](https://github.com/Eleyercus/DualCheckApp/issues).
 
 ## Contribuir
 
-1. Crea una rama para tu cambio:
+1. Crea una rama a partir de `main`: `git switch -c nombre-del-cambio`.
+2. Ejecuta `pnpm lint` y `pnpm build` en `client/` antes de abrir un pull request.
+3. Describe en el pull request qué cambiaste y cómo lo verificaste.
+4. **Nunca** incluyas archivos `.env`, contraseñas, tokens ni datos reales de estudiantes. El repositorio es público.
 
-   ```bash
-   git switch -c nombre-del-cambio
-   ```
+## Soporte
 
-2. Instala las dependencias y ejecuta `pnpm lint` y `pnpm build` antes de abrir un pull request.
-3. Describe en el pull request que cambiaste y como verificaste el resultado.
-4. No incluyas archivos `.env`, contrasenas, tokens ni datos reales de estudiantes.
+Para reportar un problema o solicitar una mejora, abre un [Issue](https://github.com/Eleyercus/DualCheckApp/issues) con los pasos para reproducirlo, el resultado esperado y el mensaje de error, sin incluir datos sensibles.
 
-Las contribuciones y el mantenimiento del proyecto se gestionan en el [repositorio de GitHub](https://github.com/Eleyercus/DualCheckApp). Actualmente no hay un archivo `LICENSE` ni `CONTRIBUTING.md` en la raiz; deben agregarse cuando el proyecto defina formalmente esos terminos.
+## Equipo
 
-## Mantenimiento
-
-Proyecto mantenido por [Eleyercus](https://github.com/Eleyercus). Para soporte, abre un Issue con los pasos para reproducir el problema, el resultado esperado y cualquier mensaje de error relevante sin incluir secretos.
+Proyecto integrador desarrollado por el grupo 15IEVND4N de la Universidad Tecnológica de Cadereyta con metodología XP (iteraciones). Mantenimiento: [Eleyercus](https://github.com/Eleyercus).

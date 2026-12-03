@@ -2,7 +2,7 @@
 
 ## Visión general
 
-SPA React (Vite) que consume una API REST Express sobre MySQL. Despliegue en red local de la universidad; sin servicios externos.
+SPA React (Vite) que consume una API REST Express sobre MySQL. Despliegue en red local de la universidad; sin servicios externos. Componentes de la instalación en producción (pm2, tareas programadas, respaldos): [Manual de operación](MANUAL_DE_OPERACION.md#2-componentes-de-la-instalación).
 
 ```
 Navegador (React SPA, :5173) --HTTP/JSON + Bearer JWT--> Express (:3001) --mysql2--> MySQL (dualcheck_db)
@@ -24,7 +24,7 @@ Navegador (React SPA, :5173) --HTTP/JSON + Bearer JWT--> Express (:3001) --mysql
 
 Nota: Diego agregó manualmente `sede` y `tipo_contrato` en su BD local; **no están en `schema.sql`**. Se formalizarán cuando se definan los reportes extra del Prof. Felipe.
 
-El primer administrador se crea a mano con un hash bcrypt (ver `README.md`).
+El primer administrador lo crea el instalador del servidor, o `server/scripts/crear_admin.js` en una instalación local (crea o restablece un administrador sin escribir el hash a mano).
 
 ## API (prefijo `/api`)
 

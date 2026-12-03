@@ -1,66 +1,104 @@
 # Estado y pendientes — DualCheck UT
 
-Corte: 2026-10-26 (HEAD `80cecd6`, rama `main`). Avance estimado: ~85 %.
+Corte: **2026-12-03**. Rama base: `main`.
+
+## Resumen
+
+DualCheck UT está **instalado y funcionando en el servidor de la universidad**, accesible desde la red local. Los flujos principales (periodos, carga de estudiantes, asignaciones, doble confirmación, correcciones y reportes) funcionan de punta a punta. Quedan pendientes funciones de edición y mejoras señaladas en la auditoría del 2026-12-03.
+
+## Instalación en producción (2026-12-03)
+
+| Elemento | Estado |
+|---|---|
+| Servidor | PC Windows 10 Pro de la universidad, IP fija confirmada en el equipo (`Dhcp = Disabled`). Pendiente: confirmación formal de TI de que la IP está reservada |
+| Método | Instalador automático `scripts/instalar_servidor.ps1` |
+| Software | Git, Node.js LTS y MySQL 8.4 instalados con `winget` (a mano en la sesión, por el problema de PATH de Windows 10 ya corregido en el instalador) |
+| Base de datos | `dualcheck_db` creada desde `schema.sql`, usuario `dualcheck`, servicio `MySQL` en automático |
+| Procesos | `dualcheck-api` (3001) y `dualcheck-web` (5173) en pm2, guardados con `pm2 save` |
+| Arranque automático | Tarea **DualCheck arranque**; los procesos levantan solos después de reiniciar |
+| Respaldo | Tarea **DualCheck respaldo** diaria a las 22:00 en `C:\Respaldos`, 30 días; respaldo de prueba correcto |
+| Firewall | Reglas para 3001 y 5173 |
+| Acceso desde la red | Probado desde el equipo de estudiantes y desde el equipo del administrador. El del administrador, conectado a otra red, al principio no abría; ya tiene acceso. Si otro equipo presenta lo mismo, ver [Solución de problemas, 3.3](SOLUCION_DE_PROBLEMAS.md#33-abre-en-algunos-equipos-y-en-otros-no) |
+| Equipo de estudiantes | Restricción `IP_EQUIPO_ESTUDIANTE` activa con la IP del equipo autorizado |
+| Administrador | Cuenta creada con el correo institucional del profesor encargado. Se recomienda migrar a una cuenta genérica institucional y crear una cuenta por persona |
+
+Los datos concretos de la instalación (IP, responsables, resguardo de credenciales) se registran en la [Ficha del servidor](FICHA_DEL_SERVIDOR.md), **fuera** del repositorio.
+
+### Pendientes inmediatos de la instalación
+
+1. Confirmar con TI la reserva de las IP del servidor y del equipo de estudiantes.
+2. Crear el periodo real con las fechas oficiales de coordinación.
+3. Prueba completa con datos reales: carga de estudiantes, alta de docentes, asignación, registro y confirmación de una semana (incluye la restricción del equipo de estudiantes).
+4. Acordar con TI la copia de `C:\Respaldos` fuera del servidor.
+5. Informar a TI que Windows 10 ya no recibe actualizaciones de seguridad gratuitas.
+6. No cambiar la contraseña de Windows del servidor sin actualizar la tarea de arranque ([Manual de operación, 9.3](MANUAL_DE_OPERACION.md#93-cambió-la-contraseña-de-windows-del-servidor)).
 
 ## Hecho
 
 - Autenticación JWT, roles, bloqueo por intentos, cambio obligatorio de contraseña.
-- Gestión de estudiantes (alta, carga masiva Excel, requisitos, empresa, bajas), docentes, periodos y asignaciones.
-- Asistencia con doble confirmación; panel docente y panel estudiante táctil (sesión 15 min).
-- Panel de correcciones del administrador (aprobar/rechazar) con solicitud del docente.
-- Búsqueda y filtros en todos los paneles (hook + componente reutilizables).
+- Gestión de estudiantes (alta, carga masiva Excel, requisitos, empresa, estatus y bajas), docentes, periodos (incluye cierre de periodo) y asignaciones.
+- Asistencia con doble confirmación; panel docente y panel estudiante táctil (sesión de 15 min y cierre por inactividad).
+- Correcciones de semanas pasadas con aprobación del administrador.
+- Búsqueda, filtros, orden y paginación en los paneles.
 - Reportes PDF y Excel por estudiante, docente y periodo.
-- Restricción por IP para estudiantes (apagada por defecto).
-- Restablecer contraseña desde el panel del administrador (detalle del estudiante y tabla de docentes): contraseña temporal, desbloqueo de la cuenta y cambio obligatorio al entrar (rama `feature/restablecer-password`).
-- `schema.sql` verificado idéntico a la BD real; seed/limpieza/reset; `VITE_API_URL`.
-- Docs: README, DEPLOY.md, comandos.txt; manual Windows (DEPLOY_windows.md, entregado en chat); bitácora de iteración y entregable del curso (fuera del repo).
-- Verificado E2E desde BD vacía (schema + seed + login + PDF + correcciones + IP) en sandbox con MariaDB.
-- Corregidos (rama `fix/bugs-criticos-despliegue`): reportes usaban `localhost:3001` fijo en vez de `VITE_API_URL`; usuarios dados de baja podían iniciar sesión (y sus tokens sin expiración seguían válidos); crear un periodo lo dejaba activo junto con el anterior. En una BD que ya tenga dos periodos activos, activar de nuevo el correcto desde el panel deja solo ese.
-
-- Corregidos (rama `fix/carreras-duplicados`, auditoría 2026-12-03 QA-01, QA-02 y QA-03): peticiones simultáneas duplicaban asignaciones, semanas de asistencia, solicitudes y aprobaciones de corrección; un estudiante podía quedar con dos asignaciones activas al cambiar de periodo. Las bases creadas antes de este cambio necesitan `node scripts/migrar_restricciones_unicas.js`.
-
-## En curso: instalación en PC de equipo / servidor Windows
-
-Estado en la PC de un compañero (`C:\DualCheckApp`): pm2 con backend en línea; fallaba `Access denied for user 'dualcheck'@'localhost'`. Falta confirmar:
-
-1. Usuario MySQL `dualcheck` con la misma contraseña que `server/.env` (`CREATE USER`/`ALTER USER` + `GRANT` sobre `dualcheck_db.*`), luego `pm2 flush` y `pm2 restart all --update-env`.
-2. Logs muestran "Conexión a MySQL exitosa".
-3. Crear admin (hash bcrypt + `INSERT INTO usuarios ...`).
-4. `client/.env.production` con `VITE_API_URL=http://<IP>:3001/api`, `pnpm build`, `pm2 start "serve -s dist -l 5173"`, `pm2 save`.
-5. Abrir puertos 3001 y 5173 en el firewall y probar desde otro equipo de la LAN.
-
-## Bloqueos externos (esperan respuesta)
-
-- **TI**: acceso/credenciales del servidor 172.16.3.212 (Windows, sin Node ni MySQL), instalación de dependencias, IP fija del equipo de estudiantes. Plan B: correr desde un equipo del equipo dentro de la LAN de UTCAD.
-- **Coordinación de Estadías / Subdirección**: fechas reales de inicio y fin del periodo; lista de ~10 rezagados y si inician en la semana 1 o con semanas previas; definición de reportes extra.
-- Los datos actuales son **ficticios**. Cuando lleguen los reales: reset total (solo si la BD tiene datos ficticios) -> crear periodo real -> carga masiva -> activar `IP_EQUIPO_ESTUDIANTE`.
+- Restricción por IP para estudiantes.
+- Restablecer contraseña de docentes y estudiantes (PR #8).
+- Protección contra registros duplicados por peticiones simultáneas y una sola asignación activa por estudiante (PR #9).
+- Manual de instalación del servidor (PR #10) e instalador automático (PR #11).
+- Respaldo diario de la base (RNF-14), creado por el instalador.
+- Instalación en el servidor de la universidad (2026-12-03).
+- Correcciones del instalador encontradas durante la instalación: `winget` en Windows 10, servicio de MySQL y mensajes con `pm2.cmd`.
+- Documentación formal: [Manual de usuario](MANUAL_DE_USUARIO.md), [Manual de operación](MANUAL_DE_OPERACION.md), [Solución de problemas](SOLUCION_DE_PROBLEMAS.md) y [Ficha del servidor](FICHA_DEL_SERVIDOR.md).
 
 ## Pendientes de producto
 
-| Pendiente | Nota |
+Detalle de cada hallazgo en la [auditoría del 2026-12-03](auditorias/AUDITORIA_2026-12-03.md).
+
+### Prioridad alta
+
+| Pendiente | Referencia |
 |---|---|
-| Carga masiva de docentes (RF-07) | No existe endpoint ni UI |
-| HTTPS (RNF-07) | Ninguno por ahora |
-| Respaldo diario de BD (RNF-14) | Tarea programada de Windows + `mysqldump` |
-| 3 reportes extra para Prof. Felipe | Necesitan `sede` y `tipo_contrato`; agregar columnas a `schema.sql` |
-| Tabla `administradores` | Sin uso: decidir si se elimina |
-| Fechas de inicio por asignación | Limitación conocida (rezagados); hoy se resuelve con correcciones |
-| Errores de lint (`cargar` antes de declarar) | ~13 archivos |
-| README real / guía de instalación | Parcialmente hecho por Diego |
-| Capturas reales en el entregable del curso | Insertar 10 capturas |
-| Corregir `DEPLOY_windows.md` | Ver abajo |
+| Editar datos de estudiantes y de su empresa | QA-04 |
+| Editar o eliminar periodos (la fecha de inicio decide la semana de todos) | QA-05 |
+| Administrar administradores desde la app (alta, baja, cambio de contraseña) | Auditoría §4 |
 
-### Correcciones pendientes al manual de despliegue Windows
+### Prioridad media
 
-- Crear `.env` y `.env.production` con `Set-Content -Encoding ascii` (no `Out-File -Encoding utf8`: en PowerShell 5.1 añade BOM y rompe la primera variable).
-- La verificación del login debe usar `Invoke-RestMethod -Method Post ...`; `GET /api/auth/login` responde "Cannot GET" y es normal. El mensaje esperado del GET a `/` también estaba mal.
+| Pendiente | Referencia |
+|---|---|
+| Evitar desactivar el único periodo activo | QA-06 |
+| Expiración de sesiones de docente y admin, y cierre al cambiar la contraseña | QA-07 |
+| Validar el formato de correo en la carga masiva | QA-08 |
+| Registrar en bitácora altas, carga masiva, datos de empresa e inicios de sesión | QA-09 |
+| Panel del docente adaptable a celular | QA-10 |
+| Editar y reactivar docentes | QA-11 |
+| Cambio de contraseña voluntario | QA-12 |
+| Respuestas 400 en lugar de 500 ante datos inválidos | QA-13 |
+| Actualizar dependencias con vulnerabilidades (`xlsx`, Express) | QA-14 |
+| Carga masiva de docentes | RF-07 |
+| HTTPS en la red local | RNF-07 |
 
-## Seguridad antes de salir a producción
+### Prioridad baja
 
-Rotar `JWT_SECRET` y contraseña de BD, cambiar la contraseña del admin dev, no usar `admin123`, confirmar que `.env*` no está en git, valorar HTTPS.
+QA-15 a QA-21 (validaciones menores, mensajes y presentación en reportes), tabla `administradores` sin uso, errores de lint preexistentes (`cargar` antes de su declaración), reportes extra con `sede` y `tipo_contrato`, y fechas de inicio por asignación para rezagados (hoy se resuelve con correcciones).
+
+### Mejoras sugeridas
+
+Panel de alertas para el administrador, observaciones por semana, constancia de cumplimiento en PDF, vista previa en la carga masiva, semanas no laborables e historial de periodos para el docente.
+
+## Bloqueos externos
+
+- **TI:** confirmación de IP reservadas, copia externa de respaldos, apertura de segmentos de red si otros equipos lo requieren, plan para Windows 10.
+- **Coordinación de Estadías / Subdirección:** fechas oficiales del periodo, lista de rezagados y definición de reportes extra.
+
+## Seguridad
+
+- El `JWT_SECRET` y la contraseña de la BD del servidor son **nuevos y aleatorios**, generados por el instalador; los valores que se expusieron en chats de trabajo solo existen en equipos de desarrollo.
+- La cuenta de desarrollo `admin@dualcheck.edu` / `admin123` **no existe** en el servidor.
+- Sin HTTPS (RNF-07).
 
 ## Contactos del proyecto
 
 - Equipo: Diego (desarrollo, líder), Alan Dibenhi Ledezma Hernández y Giancarlo Villarreal García (pruebas), Ángel Gabriel Ortega Segura y Elisa Paola Martínez Martínez (documentación). Grupo 15IEVND4N.
 - Líder oficial: Lic. Nubia Del Carmen Romay Franyutti.
-- Asesores/solicitantes: Ing. José Luis García Muñoz, Lic. Flor Edith Sahagún Sánchez, Ing. Omar Alejandro Mata Garza, MEBC. Felipe de Jesús Ramírez Turrubiartes (pide por WhatsApp), Ing. Paul Azuara Castillo.
+- Asesores/solicitantes: Ing. José Luis García Muñoz, Lic. Flor Edith Sahagún Sánchez, Ing. Omar Alejandro Mata Garza, MEBC. Felipe de Jesús Ramírez Turrubiartes, Ing. Paul Azuara Castillo.

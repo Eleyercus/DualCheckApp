@@ -7,6 +7,10 @@ Contexto para continuar el desarrollo en Claude Code. Léelo completo antes de t
 - `docs/DECISIONES.md` — decisiones tomadas y por qué
 - `docs/DESPLIEGUE_Y_WINDOWS.md` — despliegue en Windows, pm2, trampas de PowerShell
 - `docs/INSTALACION_LOCAL.md` — guía para que el equipo instale la app en su PC/laptop con datos de prueba (incluye `scripts/crear_admin.js`)
+- `docs/MANUAL_DE_USUARIO.md` — uso de la app por perfil (admin, docente, estudiante)
+- `docs/MANUAL_DE_OPERACION.md` — operación del servidor: configuración, respaldos, cuentas, cambios frecuentes, actualizaciones
+- `docs/SOLUCION_DE_PROBLEMAS.md` — diagnóstico por síntoma y mensajes de error
+- `docs/FICHA_DEL_SERVIDOR.md` — plantilla de datos de la instalación (se llena fuera del repo: es público)
 
 ## Qué es
 
@@ -97,8 +101,8 @@ client/src/pages/{Login.jsx, admin/*, docente/Dashboard.jsx, estudiante/Dashboar
 
 ## Estado resumido (2026-12-03)
 
-Funcional end-to-end. En `main` ya están restablecer contraseña (PR #8) y las protecciones contra registros duplicados (PR #9).
+Funcional end-to-end e **instalado en el servidor de la UT** (Windows 10 Pro, red local) con `scripts/instalar_servidor.ps1`: pm2 (`dualcheck-api` 3001, `dualcheck-web` 5173), tarea de arranque, respaldo diario a las 22:00 y restricción del equipo de estudiantes activa. En el servidor los comandos de pm2 se escriben `pm2.cmd` (la ejecución de scripts está bloqueada).
 
-- **En curso:** instalación en la PC de la UT que hará de servidor en la red local, siguiendo `DEPLOY.md`.
-- **Pendientes de producto:** auditoría del 2026-12-03 (`docs/auditorias/AUDITORIA_2026-12-03.md`), con sus hallazgos medios y bajos y la lista de funciones que faltan.
+- **Siguiente:** periodo real, prueba con datos reales, confirmar IP con TI, copia externa de respaldos.
+- **Pendientes de producto:** auditoría del 2026-12-03 (`docs/auditorias/AUDITORIA_2026-12-03.md`); prioridad alta: editar estudiantes (QA-04), editar periodos (QA-05) y administrar administradores desde la app.
 - Detalle en `docs/ESTADO_Y_PENDIENTES.md`.
