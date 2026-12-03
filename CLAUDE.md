@@ -95,6 +95,10 @@ client/src/pages/{Login.jsx, admin/*, docente/Dashboard.jsx, estudiante/Dashboar
 - Contraseñas iniciales: estudiante = matrícula; docente = apellido paterno en minúsculas + `123`; ambos obligados a cambiarla en el primer login.
 - Sin HTTPS aún (RNF-07 pendiente). Sin `trust proxy` en Express: si se pone un proxy inverso, ajustar la detección de IP.
 
-## Estado resumido (2026-10-26)
+## Estado resumido (2026-12-03)
 
-~85 % completo y funcional end-to-end (verificado desde BD vacía con schema + seed). Falta cerrar despliegue en Windows (servidor 172.16.3.212 sin acceso de TI aún; hay una PC de equipo en proceso de instalación) y varios pendientes de producto. Ver `docs/ESTADO_Y_PENDIENTES.md`.
+Funcional end-to-end. En `main` ya están restablecer contraseña (PR #8) y las protecciones contra registros duplicados (PR #9).
+
+- **En curso:** instalación en la PC de la UT que hará de servidor en la red local, siguiendo `DEPLOY.md`.
+- **Pendientes de producto:** auditoría del 2026-12-03 (`docs/auditorias/AUDITORIA_2026-12-03.md`), con sus hallazgos medios y bajos y la lista de funciones que faltan.
+- Detalle en `docs/ESTADO_Y_PENDIENTES.md`.
