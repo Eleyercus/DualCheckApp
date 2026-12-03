@@ -1,263 +1,319 @@
-# Manual de Despliegue — DualCheck UT (Servidor Windows — 172.16.3.212)
+# Manual de instalación del servidor — DualCheck UT (Windows)
 
-Versión específica para tu caso real: servidor Windows en `172.16.3.212`,
-sin Node ni MySQL instalados todavía, y sin equipo fijo de estudiantes por
-ahora (esa restricción se deja preparada pero apagada).
+Instala DualCheck UT en la computadora de la universidad que hará de servidor en la red local. Sigue los pasos en orden. Todo se ejecuta en **PowerShell** en esa máquina.
 
-Todo se corre desde **PowerShell** en esa máquina — conéctate por Escritorio
-Remoto (RDP) o directamente si tienes acceso físico, y abre PowerShell
-**como Administrador** para los pasos de instalación.
+- Cambia cada `<...>` por tu valor. No guardes contraseñas reales en este archivo ni las subas a GitHub.
+- Cada bloque es un comando. Cópialos uno por uno.
+- Errores conocidos de Windows y su solución: [`docs/DESPLIEGUE_Y_WINDOWS.md`](docs/DESPLIEGUE_Y_WINDOWS.md).
 
 ---
 
-## 0. Conéctate al servidor
+## 0. Antes de empezar
 
-Desde tu computadora:
+- Necesitas una cuenta con permisos de **administrador** en la máquina.
+- Pide a TI una **IP fija** o una reserva DHCP para el servidor y anótala. Puedes ver la IP actual con `ipconfig`.
+  - Esa IP queda escrita en el cliente al compilarlo (`VITE_API_URL`). Si cambia, la app deja de abrir en todos los equipos hasta volver a compilar.
+- Si te conectas por Escritorio Remoto: `mstsc /v:<IP_DEL_SERVIDOR>`.
+
+## 1. Preparar Windows (PowerShell como administrador)
+
+Clic derecho en PowerShell → "Ejecutar como administrador".
+
+La semana actual de la estadía se calcula con el reloj del servidor, así que pon la zona horaria de Ciudad de México:
+
 ```powershell
-mstsc /v:172.16.3.212
+tzutil /s "Central Standard Time (Mexico)"
 ```
-(o usa el cliente de Escritorio Remoto de Windows con esa IP). Necesitas
-usuario y contraseña de esa máquina — si no los tienes, es lo primero que
-hay que pedirle a TI.
 
-Una vez dentro, abre **PowerShell como Administrador** (clic derecho →
-"Ejecutar como administrador") para los pasos 1 y 2.
+Evita que la PC se suspenda (si se duerme, la app se cae):
 
----
+```powershell
+powercfg /change standby-timeout-ac 0
+```
 
-## 1. Instalar Node.js, Git y MySQL
+```powershell
+powercfg /hibernate off
+```
 
-Si el servidor tiene `winget` (viene por defecto en Windows 10/11 y Server
-2022 actualizado):
+Instala Git, Node.js LTS y MySQL 8.0. Con `winget` es un comando por programa:
+
+```powershell
+winget install Git.Git
+```
 
 ```powershell
 winget install OpenJS.NodeJS.LTS
-winget install Git.Git
+```
+
+```powershell
 winget install Oracle.MySQL
 ```
 
-Cierra y vuelve a abrir PowerShell después de instalar (para que reconozca
-los comandos nuevos), y verifica:
-
-```powershell
-node -v
-git --version
-mysql --version
-```
-
-**Si `winget` no está disponible**, descarga e instala manualmente en el
-navegador del servidor:
-- Node.js LTS: https://nodejs.org (elige el instalador .msi de Windows)
+Si no hay `winget`, descarga los instaladores:
 - Git: https://git-scm.com/download/win
-- MySQL: https://dev.mysql.com/downloads/installer/ (elige "MySQL Installer
-  for Windows", instala el "Server" y deja correr el asistente — te pedirá
-  definir la contraseña de `root`, anótala)
+- Node.js LTS: https://nodejs.org
+- MySQL Installer: https://dev.mysql.com/downloads/installer/ (instala "Server")
 
----
+Al configurar MySQL, elige y **anota** la contraseña de `root`.
 
-## 2. Instalar pnpm y pm2
-
-```powershell
-npm install -g pnpm
-npm install -g pm2
-npm install -g pm2-windows-startup
-npm install -g serve
-pm2-startup install
-```
-
-`pm2-windows-startup` es lo que hace que la app se vuelva a levantar sola
-si el servidor se reinicia (en Windows, `pm2 startup` normal no funciona
-igual que en Linux, por eso este paso extra).
-
----
-
-## 3. Clonar el proyecto
+Deja el servicio de MySQL en inicio **automático**. Si queda en "Manual", después de un reinicio la base no arranca y la app falla:
 
 ```powershell
-cd C:\
-mkdir DualCheckApp
-cd DualCheckApp
-git clone https://github.com/Eleyercus/DualCheckApp.git .
+Set-Service MySQL80 -StartupType Automatic
 ```
 
----
+Cierra esta ventana de administrador.
 
-## 4. Crear la base de datos desde cero
+## 2. Herramientas de Node (PowerShell normal)
 
-Abre MySQL (te pedirá la contraseña de `root` que definiste al instalar):
+Abre una PowerShell **normal**, sin administrador. Permite que corran los comandos `pnpm` y `pm2`:
 
 ```powershell
-mysql -u root -p
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
-
-Dentro de MySQL:
-
-```sql
-CREATE DATABASE dualcheck_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'dualcheck'@'localhost' IDENTIFIED BY 'ELIGE_UNA_CONTRASEÑA_FUERTE_AQUI';
-GRANT ALL PRIVILEGES ON dualcheck_db.* TO 'dualcheck'@'localhost';
-FLUSH PRIVILEGES;
-EXIT;
-```
-
-Crea la estructura de tablas (sin ningún dato). Recuerda: en PowerShell el
-operador `<` no funciona, usa `Get-Content` con pipe:
 
 ```powershell
-Get-Content server\schema.sql | mysql -u root -p dualcheck_db
+npm install -g pnpm pm2
 ```
 
----
+Si `npm` no se reconoce, cierra y vuelve a abrir PowerShell para que tome el PATH nuevo.
 
-## 5. Crear tu cuenta de administrador
+## 3. Descargar el código
 
 ```powershell
-cd server
-pnpm install
-node -e "console.log(require('bcryptjs').hashSync('TU_PASSWORD_REAL', 10))"
+git clone https://github.com/Eleyercus/DualCheckApp.git C:\DualCheckApp
 ```
 
-Copia el hash que imprime (empieza con `$2a$10$...`) y úsalo aquí:
+## 4. Crear la base de datos
+
+Agrega MySQL al PATH de esta ventana:
 
 ```powershell
-mysql -u root -p dualcheck_db
-```
-```sql
-INSERT INTO usuarios (correo, password_hash, perfil, requiere_cambio_password)
-VALUES ('admin@dualcheck.edu', '<PEGA_AQUI_EL_HASH>', 'administrador', 1);
-EXIT;
+$env:Path += ";C:\Program Files\MySQL\MySQL Server 8.0\bin"
 ```
 
-*(`requiere_cambio_password = 1` te obliga a cambiarla en tu primer login —
-ponle ahí tu contraseña real y definitiva.)*
-
----
-
-## 6. Configurar y levantar el backend
-
-Dentro de `server\`, genera un `JWT_SECRET` real:
+Crea la base y las tablas desde `schema.sql`. En PowerShell no funciona `mysql < archivo.sql`; se usa `source`:
 
 ```powershell
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+mysql -u root -p --default-character-set=utf8mb4 -e "source C:/DualCheckApp/server/schema.sql"
 ```
 
-Crea el archivo `.env` (edítalo con notepad o el comando de abajo, pegando
-el JWT_SECRET que acabas de generar):
+Crea un usuario propio para la app (no uses `root` en la app):
+
+```powershell
+mysql -u root -p -e "CREATE USER 'dualcheck'@'localhost' IDENTIFIED BY '<CONTRASEÑA_BD>'; GRANT ALL PRIVILEGES ON dualcheck_db.* TO 'dualcheck'@'localhost'; FLUSH PRIVILEGES;"
+```
+
+Comprueba que la base trae las restricciones contra duplicados (debe mostrar 2 filas):
+
+```powershell
+mysql -u root -p dualcheck_db -e "SHOW INDEX FROM asistencia WHERE Key_name='uq_asignacion_semana'"
+```
+
+## 5. Backend (API)
+
+Genera un `JWT_SECRET` nuevo y cópialo:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Crea `server\.env`. Usa `-Encoding ascii`: con `Out-File -Encoding utf8`, PowerShell 5.1 agrega una marca invisible (BOM) y la primera variable no se lee.
 
 ```powershell
 @"
+PORT=3001
 DB_HOST=localhost
 DB_USER=dualcheck
-DB_PASSWORD=ELIGE_UNA_CONTRASEÑA_FUERTE_AQUI
+DB_PASSWORD=<CONTRASEÑA_BD>
 DB_NAME=dualcheck_db
-JWT_SECRET=PEGA_AQUI_EL_JWT_SECRET_GENERADO
-PORT=3001
+JWT_SECRET=<EL_SECRETO_GENERADO>
 IP_EQUIPO_ESTUDIANTE=
-"@ | Out-File -Encoding utf8 .env
+"@ | Set-Content -Encoding ascii C:\DualCheckApp\server\.env
 ```
 
-*(`IP_EQUIPO_ESTUDIANTE` se queda vacío por ahora — todavía no tienen el
-equipo/tablet de estudiantes. La restricción queda lista pero apagada, sin
-afectar a nadie. Ver sección 9.)*
+```powershell
+cd C:\DualCheckApp\server; pnpm install
+```
 
-Levanta el backend con pm2:
+Crea el administrador real. **No** ejecutes `seed_datos_prueba.js` ni uses la cuenta de desarrollo `admin@dualcheck.edu` / `admin123` en el servidor.
 
 ```powershell
-pm2 start src/index.js --name dualcheck-backend
+node scripts/crear_admin.js <correo_admin> <contraseña_fuerte>
+```
+
+La contraseña queda en el historial de PowerShell. Cierra la ventana al terminar este paso o borra el historial.
+
+Levanta la API con pm2:
+
+```powershell
+pm2 start src/index.js --name dualcheck-api
+```
+
+Comprueba que responde. Debe decir "Servidor DualCheck funcionando correctamente":
+
+```powershell
+Invoke-RestMethod http://localhost:3001/
+```
+
+Si falla, revisa el log: `pm2 logs dualcheck-api --lines 50`.
+
+## 6. Frontend (cliente web)
+
+Escribe la IP del servidor en la configuración del cliente:
+
+```powershell
+"VITE_API_URL=http://<IP_DEL_SERVIDOR>:3001/api" | Set-Content -Encoding ascii C:\DualCheckApp\client\.env.production
+```
+
+```powershell
+cd C:\DualCheckApp\client; pnpm install; pnpm build
+```
+
+Sirve la carpeta `dist` con el servidor estático que ya trae pm2. En Windows es más confiable que `pm2 start "serve ..."`.
+
+```powershell
+pm2 serve dist 5173 --spa --name dualcheck-web
+```
+
+Guarda la lista de procesos para poder restaurarla al reiniciar:
+
+```powershell
 pm2 save
 ```
 
-Verifica que responde:
+## 7. Firewall (PowerShell como administrador)
 
 ```powershell
-curl http://localhost:3001/api/auth/login
+New-NetFirewallRule -DisplayName "DualCheck API" -Direction Inbound -Protocol TCP -LocalPort 3001 -Action Allow
 ```
-*(Un error de "correo y contraseña son requeridos" es la respuesta
-correcta — significa que el servidor está vivo.)*
-
----
-
-## 7. Compilar y servir el cliente (frontend)
 
 ```powershell
-cd ..\client
-"VITE_API_URL=http://172.16.3.212:3001/api" | Out-File -Encoding utf8 .env.production
-pnpm install
-pnpm build
-pm2 start "serve -s dist -l 5173" --name dualcheck-frontend
-pm2 save
+New-NetFirewallRule -DisplayName "DualCheck Web" -Direction Inbound -Protocol TCP -LocalPort 5173 -Action Allow
 ```
 
-La app queda disponible en `http://172.16.3.212:5173` para cualquiera en
-la misma red.
+Si la red de la universidad tiene otro firewall, pide a TI que permita los puertos 3001 y 5173 hacia el servidor.
 
----
+## 8. Arranque automático al encender la PC
 
-## 8. Abrir los puertos en el Firewall de Windows
-
-En PowerShell como Administrador:
+No uses `pm2-windows-startup`: solo levanta la app cuando alguien **inicia sesión** en Windows. En su lugar, crea una tarea programada que restaure pm2 al encender la PC, aunque nadie inicie sesión. Pedirá la contraseña de tu usuario de Windows:
 
 ```powershell
-New-NetFirewallRule -DisplayName "DualCheck Backend" -Direction Inbound -Protocol TCP -LocalPort 3001 -Action Allow
-New-NetFirewallRule -DisplayName "DualCheck Frontend" -Direction Inbound -Protocol TCP -LocalPort 5173 -Action Allow
+schtasks /create /tn "DualCheck arranque" /tr "C:\Users\$env:USERNAME\AppData\Roaming\npm\pm2.cmd resurrect" /sc onstart /ru $env:USERNAME /rp *
 ```
 
-Si hay un firewall adicional de red (no solo el de Windows), confirma con
-TI que estos dos puertos estén permitidos también ahí.
+**Prueba obligatoria:**
+1. Reinicia la PC y **no** inicies sesión.
+2. Desde otro equipo, abre `http://<IP_DEL_SERVIDOR>:5173`. Si la app abre, el arranque automático funciona.
 
----
+## 9. Respaldo diario de la base de datos
 
-## 9. Probar desde las computadoras reales
-
-Desde **cualquier computadora de administrador o docente conectada a la
-misma red**, abre el navegador en:
-
-```
-http://172.16.3.212:5173
-```
-
-Inicia sesión con el admin que creaste en el paso 5.
-
-**Sobre el equipo de estudiantes**: como todavía no tienen ni tablet ni
-computadora fija asignada, la aplicación queda utilizable igual — cualquier
-equipo en la red puede entrar como estudiante por ahora. En cuanto
-consigan el dispositivo (tablet u otra PC), solo hace falta:
-
-1. Conectar ese equipo a la red y ver qué IP le toca (`ipconfig` en esa
-   máquina).
-2. En el servidor, editar `C:\DualCheckApp\server\.env` y poner esa IP en
-   `IP_EQUIPO_ESTUDIANTE`.
-3. Reiniciar el backend:
-   ```powershell
-   pm2 restart dualcheck-backend
-   ```
-
-Desde ese momento, solo ese equipo podrá iniciar sesión como Estudiante —
-avísame cuando lo tengan y lo probamos juntos.
-
----
-
-## 10. Después de que todo funcione
-
-- [ ] Crea el periodo real desde el panel de administrador, con la fecha
-      que confirme coordinación de estadías (siguen sin responder —
-      mientras tanto, no des de alta estudiantes ni actives asignaciones
-      reales)
-- [ ] Respaldo automático diario — en Windows, usa el Programador de
-      tareas (`taskschd.msc`) para correr diario:
-      ```powershell
-      mysqldump -u dualcheck -p"TU_PASSWORD" dualcheck_db > C:\Respaldos\dualcheck_$(Get-Date -Format yyyy-MM-dd).sql
-      ```
-- [ ] Pendiente a futuro: HTTPS con certificado, y el equipo fijo de
-      estudiantes con su IP.
-
----
-
-## Comandos útiles si algo falla
+Crea la carpeta de respaldos:
 
 ```powershell
-pm2 list                        # ver si backend/frontend siguen corriendo
-pm2 logs dualcheck-backend      # ver errores del backend en vivo
-pm2 restart dualcheck-backend   # reiniciar tras cambiar el .env
-pm2 restart dualcheck-frontend  # reiniciar el frontend
+New-Item -ItemType Directory -Force C:\Respaldos
 ```
+
+Guarda la contraseña del usuario de la base en un archivo de opciones, para que no quede escrita en el comando del respaldo:
+
+```powershell
+"[client]`nuser=dualcheck`npassword=<CONTRASEÑA_BD>" | Set-Content -Encoding ascii C:\DualCheckApp\respaldo.cnf
+```
+
+Crea el script de respaldo:
+
+```powershell
+@'
+$destino = "C:\Respaldos\dualcheck_$(Get-Date -Format yyyy-MM-dd_HHmm).sql"
+& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe" --defaults-extra-file=C:\DualCheckApp\respaldo.cnf --single-transaction --no-tablespaces --default-character-set=utf8mb4 --databases dualcheck_db --result-file=$destino
+Get-ChildItem C:\Respaldos\dualcheck_*.sql | Where-Object LastWriteTime -lt (Get-Date).AddDays(-30) | Remove-Item
+'@ | Set-Content -Encoding ascii C:\DualCheckApp\respaldo.ps1
+```
+
+Qué hace el script:
+- Guarda una copia por fecha en `C:\Respaldos` y borra las de más de 30 días.
+- `--defaults-extra-file` debe ir antes que las demás opciones de `mysqldump`.
+- `--no-tablespaces` evita el error de permiso `PROCESS` con el usuario `dualcheck`.
+- `--result-file` evita que la salida quede en UTF-16, que es lo que pasa con `>` en PowerShell.
+
+Pruébalo una vez a mano. Debe aparecer un `.sql` en `C:\Respaldos`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\DualCheckApp\respaldo.ps1
+```
+
+Prográmalo todos los días a las 22:00:
+
+```powershell
+schtasks /create /tn "DualCheck respaldo" /tr "powershell -NoProfile -ExecutionPolicy Bypass -File C:\DualCheckApp\respaldo.ps1" /sc daily /st 22:00 /ru $env:USERNAME /rp *
+```
+
+Copia `C:\Respaldos` a una USB o a Drive con regularidad: si el disco falla, se pierden la base y los respaldos juntos.
+
+Para restaurar un respaldo:
+
+```powershell
+mysql -u root -p --default-character-set=utf8mb4 -e "source C:/Respaldos/<archivo>.sql"
+```
+
+## 10. Probar desde otra computadora de la red
+
+1. Abre `http://<IP_DEL_SERVIDOR>:5173` y entra con el administrador del paso 5.
+2. Crea el **periodo real**. Revisa la **fecha de inicio** antes de guardar: de ella sale la semana actual de todos y todavía no se puede editar desde la app.
+3. Prueba el flujo con un docente y un estudiante ficticios. Después dalos de baja.
+4. No cargues estudiantes reales hasta que coordinación de estadías confirme fechas y datos.
+
+## 11. Restricción por IP de estudiantes (opcional)
+
+Si `IP_EQUIPO_ESTUDIANTE` está vacía, los estudiantes pueden entrar desde cualquier equipo de la red. Para limitar el acceso al equipo de recepción:
+
+1. En ese equipo, ejecuta `ipconfig` y anota su IP. Debe ser fija, igual que la del servidor.
+2. Pon esa IP en `C:\DualCheckApp\server\.env`. Para varios equipos, separa las IP con comas.
+3. Reinicia la API para que lea el cambio:
+
+```powershell
+pm2 restart dualcheck-api --update-env
+```
+
+## 12. Actualizar la app cuando haya cambios en GitHub
+
+Descarga los cambios:
+
+```powershell
+cd C:\DualCheckApp; git pull
+```
+
+Actualiza la API:
+
+```powershell
+cd C:\DualCheckApp\server; pnpm install; pm2 restart dualcheck-api
+```
+
+Recompila el cliente y reinícialo:
+
+```powershell
+cd C:\DualCheckApp\client; pnpm install; pnpm build; pm2 restart dualcheck-web
+```
+
+Haz un respaldo (paso 9) antes de actualizar. Si el cambio trae una migración (`server/scripts/migrar_*.js`), córrela desde `server` después del respaldo.
+
+## Comandos útiles
+
+```powershell
+pm2 list
+```
+
+```powershell
+pm2 logs dualcheck-api --lines 50
+```
+
+```powershell
+pm2 restart all --update-env
+```
+
+| Síntoma | Qué revisar |
+|---|---|
+| `Access denied for user 'dualcheck'@'localhost'` | La contraseña de `server\.env` debe ser la misma que la del paso 4 |
+| La app abre pero no deja iniciar sesión | `VITE_API_URL` en `client\.env.production`; recompila con `pnpm build` |
+| No abre desde otro equipo | Firewall del paso 7 y firewall de la red (TI) |
+| Después de reiniciar la PC no funciona | Que el servicio `MySQL80` esté en automático y que exista la tarea "DualCheck arranque" |
