@@ -8,6 +8,8 @@ La aplicación funciona dentro de la red local de la universidad y no depende de
 
 ## Documentación
 
+Los manuales formales para imprimir o entregar están en **Word y PDF** en [`docs/manuales/`](docs/manuales/): Manual de usuario, Manual de instalación, Manual de operación, Guía de solución de problemas y Ficha del servidor. Se generan a partir de los archivos `.md` de abajo con `scripts/generar_manuales.py` y `scripts/exportar_manuales_pdf.ps1`; si cambias un `.md`, vuelve a generarlos.
+
 | Documento | Para quién | Contenido |
 |---|---|---|
 | [Manual de usuario](docs/MANUAL_DE_USUARIO.md) | Administradores, docentes y estudiantes | Uso de la aplicación por perfil, ciclo de un cuatrimestre, preguntas frecuentes |
