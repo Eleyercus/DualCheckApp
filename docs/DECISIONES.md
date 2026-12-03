@@ -20,6 +20,7 @@
 | 16 | Nombre del producto: **DualCheck UT**; metodología XP con "iteraciones" | Pedido explícito del cliente/equipo |
 | 17 | Se mantiene `administradores` aunque no se use, a la espera de decidir | No tocar esquema verificado sin acuerdo |
 | 18 | No se corrigen aún los errores de lint preexistentes | No afectan ejecución; prioridad baja |
+| 19 | "Restablecer contraseña" genera una temporal aleatoria en vez de volver a la inicial | La matrícula y el apellido + 123 son fáciles de adivinar; la temporal se entrega en persona y se cambia al entrar |
 | 20 | Un estudiante solo puede tener una asignación activa en todo el sistema (no solo en el periodo activo), garantizado con un índice único | Al activar un periodo nuevo sin cerrar el anterior, el estudiante quedaba con dos asignaciones activas y veía la equivocada (QA-03 de la auditoría 2026-12-03) |
 | 21 | Los registros que no deben repetirse se protegen en la BD (`UNIQUE`) y con operaciones condicionales o `SELECT ... FOR UPDATE`, no solo revisando antes de insertar | Dos peticiones simultáneas pasaban la revisión y duplicaban asignaciones, semanas y aprobaciones (QA-01 y QA-02) |
 

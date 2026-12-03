@@ -31,8 +31,9 @@ El primer administrador se crea a mano con un hash bcrypt (ver `README.md`).
 Salvo indicación, requiere JWT y perfil administrador.
 
 - **auth**: `POST /auth/login` (público), `POST /auth/cambiar-password`, `GET /auth/requiere-cambio`
-- **estudiantes**: `GET /?periodo=activo|<id>|todos` (por defecto `activo`: con asignación en el periodo activo más pendientes de asignar), `GET /plantilla` (Excel para carga masiva), `GET /:id`, `POST /`, `POST /carga-masiva` (multer, campo `archivo`, Excel; detecta la fila de encabezados y acepta nombres alternativos de columna), `PATCH /:id/requisitos|empresa|estatus-especial|baja`
-- **docentes**: `GET /`, `POST /`, `PATCH /:id/baja` (no hay carga masiva: brecha de RF-07)
+- **estudiantes**: `GET /?periodo=activo|<id>|todos` (por defecto `activo`: con asignación en el periodo activo más pendientes de asignar), `GET /plantilla` (Excel para carga masiva), `GET /:id`, `POST /`, `POST /carga-masiva` (multer, campo `archivo`, Excel; detecta la fila de encabezados y acepta nombres alternativos de columna), `PATCH /:id/requisitos|empresa|estatus-especial|baja|restablecer-password`
+- **docentes**: `GET /`, `POST /`, `PATCH /:id/baja|restablecer-password` (no hay carga masiva: brecha de RF-07)
+- **restablecer-password** (estudiantes y docentes; lógica en `server/src/utils/password.js`): genera una contraseña temporal de 8 caracteres (letras y números, sin caracteres que se confunden), la devuelve una sola vez al administrador, desbloquea la cuenta y deja `requiere_cambio_password = 1`. Responde 400 si la cuenta está dada de baja. Registra `RESTABLECER_PASSWORD` en la bitácora sin la contraseña.
 - **asignaciones**: `GET /`, `GET /sin-asesor`, `GET /docentes-activos`, `POST /`, `PATCH /:id/cancelar|concluir`
 - **asistencia**
   - docente: `GET /mis-estudiantes`, `GET /asignacion/:id`, `PATCH /asignacion/:id/validar`, `POST /asignacion/:id/semana/:semana/docente`, `POST /asignacion/:id/semana/:semana/solicitar-correccion`

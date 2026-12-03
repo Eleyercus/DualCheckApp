@@ -11,6 +11,7 @@ Corte: 2026-10-26 (HEAD `80cecd6`, rama `main`). Avance estimado: ~85 %.
 - Búsqueda y filtros en todos los paneles (hook + componente reutilizables).
 - Reportes PDF y Excel por estudiante, docente y periodo.
 - Restricción por IP para estudiantes (apagada por defecto).
+- Restablecer contraseña desde el panel del administrador (detalle del estudiante y tabla de docentes): contraseña temporal, desbloqueo de la cuenta y cambio obligatorio al entrar (rama `feature/restablecer-password`).
 - `schema.sql` verificado idéntico a la BD real; seed/limpieza/reset; `VITE_API_URL`.
 - Docs: README, DEPLOY.md, comandos.txt; manual Windows (DEPLOY_windows.md, entregado en chat); bitácora de iteración y entregable del curso (fuera del repo).
 - Verificado E2E desde BD vacía (schema + seed + login + PDF + correcciones + IP) en sandbox con MariaDB.
