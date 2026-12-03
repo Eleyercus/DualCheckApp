@@ -3,6 +3,7 @@ import api from '../../services/api'
 import { useFiltro } from '../../hooks/useFiltro'
 import BarraFiltros, { SinResultadosFiltro } from '../../components/BarraFiltros'
 import TablaDatos from '../../components/TablaDatos'
+import AvisoPassword from '../../components/AvisoPassword'
 
 const ESTATUS_ASIGNACION = { activa: 'Activa', concluida: 'Concluida', cancelada: 'Cancelada' }
 
@@ -34,7 +35,7 @@ const FORM_INICIAL = {
 }
 
 // ─── Componente Detalle (separado para poder usar hooks) ────────────────────
-function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, onBaja, onCambiarEstatus, mensaje, error }) {
+function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, onBaja, onCambiarEstatus, onRestablecerPassword, passwordTemporal, onCerrarPassword, mensaje, error }) {
   const [estatusLocal, setEstatusLocal] = useState(e.estatus_especial || 'activo')
   const [reqLocal, setReqLocal] = useState({
     req_datos_estadia: !!e.req_datos_estadia,
@@ -60,6 +61,14 @@ function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, on
       </div>
 
       {mensaje && <div className="alerta-exito">{mensaje}</div>}
+      {passwordTemporal && (
+        <AvisoPassword
+          titulo="Contraseña temporal para el estudiante"
+          password={passwordTemporal}
+          nota="Compártela solo con el estudiante. Deberá cambiarla al entrar; si su cuenta estaba bloqueada, ya quedó desbloqueada."
+          onCerrar={onCerrarPassword}
+        />
+      )}
       {error && <div className="alerta-error">{error}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
@@ -185,6 +194,23 @@ function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, on
             Baja y Baja por reprobación quitan el acceso y cancelan su asignación activa. Activo y Reincorporado restauran el acceso; el reincorporado queda pendiente de asignar asesor.
           </p>
         </div>
+
+        {/* Acceso: restablecer contraseña olvidada */}
+        {e.estatus ? (
+          <div className="card" style={{ gridColumn: '1 / -1' }}>
+            <h3 style={{ fontSize: '13px', fontWeight: '600', color: 'var(--verde-oscuro)', marginBottom: '10px' }}>
+              Acceso al sistema
+            </h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <button className="btn-secundario" style={{ fontSize: '12px' }} onClick={() => onRestablecerPassword(e)}>
+                Restablecer contraseña
+              </button>
+              <span style={{ fontSize: '11px', color: 'var(--texto-muted)' }}>
+                Genera una contraseña temporal y desbloquea la cuenta. El estudiante deberá crear una nueva al entrar.
+              </span>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   )
@@ -201,6 +227,7 @@ export default function Estudiantes({ periodoInicial = 'activo' }) {
   const [vista, setVista] = useState('lista')
   const [tabForm, setTabForm] = useState('datos')
   const [estudianteDetalle, setEstudianteDetalle] = useState(null)
+  const [passwordTemporal, setPasswordTemporal] = useState('')
   const [archivo, setArchivo] = useState(null)
   const [cargandoArchivo, setCargandoArchivo] = useState(false)
   const [form, setForm] = useState({ ...FORM_INICIAL })
@@ -236,7 +263,7 @@ export default function Estudiantes({ periodoInicial = 'activo' }) {
     } catch { setError('Error descargando la plantilla') }
   }
 
-  const limpiar = () => { setMensaje(''); setError('') }
+  const limpiar = () => { setMensaje(''); setError(''); setPasswordTemporal('') }
 
   const resetForm = () => { setForm({ ...FORM_INICIAL }); setTabForm('datos') }
 
@@ -313,6 +340,16 @@ export default function Estudiantes({ periodoInicial = 'activo' }) {
     } catch (err) { setError(err.response?.data?.error || 'Error al actualizar el estatus') }
   }
 
+  const handleRestablecerPassword = async (e) => {
+    if (!confirm(`Se generará una contraseña temporal para ${e.nombre} ${e.apellido_p}. Su contraseña actual dejará de funcionar y deberá crear una nueva al entrar. ¿Continuar?`)) return
+    limpiar()
+    try {
+      const res = await api.patch(`/estudiantes/${e.id}/restablecer-password`)
+      setMensaje(res.data.mensaje)
+      setPasswordTemporal(res.data.passwordTemporal)
+    } catch (err) { setError(err.response?.data?.error || 'Error al restablecer la contraseña') }
+  }
+
   const abrirDetalle = async (id) => {
     try {
       const res = await api.get(`/estudiantes/${id}`)
@@ -377,6 +414,9 @@ export default function Estudiantes({ periodoInicial = 'activo' }) {
         onActualizarRequisitos={handleActualizarRequisitos}
         onBaja={handleBaja}
         onCambiarEstatus={handleCambiarEstatus}
+        onRestablecerPassword={handleRestablecerPassword}
+        passwordTemporal={passwordTemporal}
+        onCerrarPassword={() => setPasswordTemporal('')}
       />
     )
   }

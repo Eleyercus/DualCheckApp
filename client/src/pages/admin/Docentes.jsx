@@ -3,6 +3,7 @@ import api from '../../services/api'
 import { useFiltro } from '../../hooks/useFiltro'
 import BarraFiltros, { SinResultadosFiltro } from '../../components/BarraFiltros'
 import TablaDatos from '../../components/TablaDatos'
+import AvisoPassword from '../../components/AvisoPassword'
 
 export default function Docentes() {
   const [docentes, setDocentes] = useState([])
@@ -10,7 +11,8 @@ export default function Docentes() {
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
   const [mostrarForm, setMostrarForm] = useState(false)
-  const [passwordGenerada, setPasswordGenerada] = useState('')
+  // { titulo, password, nota } de la última contraseña generada (alta o restablecimiento)
+  const [passwordGenerada, setPasswordGenerada] = useState(null)
   const [form, setForm] = useState({
     nombre: '', apellido_p: '', apellido_m: '',
     programa_educativo: '', correo: ''
@@ -27,14 +29,18 @@ export default function Docentes() {
     finally { setCargando(false) }
   }
 
-  const limpiarAlertas = () => { setMensaje(''); setError(''); setPasswordGenerada('') }
+  const limpiarAlertas = () => { setMensaje(''); setError(''); setPasswordGenerada(null) }
 
   const handleSubmit = async (e) => {
     e.preventDefault(); limpiarAlertas()
     try {
       const res = await api.post('/docentes', form)
       setMensaje(`Docente registrado correctamente.`)
-      setPasswordGenerada(`Contraseña inicial: ${res.data.passwordInicial}`)
+      setPasswordGenerada({
+        titulo: 'Contraseña inicial para el docente',
+        password: res.data.passwordInicial,
+        nota: 'El docente deberá cambiarla en su primer ingreso.'
+      })
       setForm({ nombre: '', apellido_p: '', apellido_m: '', programa_educativo: '', correo: '' })
       setMostrarForm(false)
       cargar()
@@ -49,6 +55,21 @@ export default function Docentes() {
       setMensaje('Docente dado de baja correctamente')
       cargar()
     } catch (err) { setError(err.response?.data?.error || 'Error al dar de baja') }
+  }
+
+  const handleRestablecer = async (d) => {
+    const nombre = `${d.nombre} ${d.apellido_p}`
+    if (!confirm(`Se generará una contraseña temporal para ${nombre}. Su contraseña actual dejará de funcionar y deberá crear una nueva al entrar. ¿Continuar?`)) return
+    limpiarAlertas()
+    try {
+      const res = await api.patch(`/docentes/${d.id}/restablecer-password`)
+      setMensaje(`Contraseña de ${nombre} restablecida.`)
+      setPasswordGenerada({
+        titulo: `Contraseña temporal para ${nombre}`,
+        password: res.data.passwordTemporal,
+        nota: 'Compártela solo con el docente. Deberá cambiarla al entrar; si su cuenta estaba bloqueada, ya quedó desbloqueada.'
+      })
+    } catch (err) { setError(err.response?.data?.error || 'Error al restablecer la contraseña') }
   }
 
   const activos = docentes.filter(d => d.estatus).length
@@ -114,16 +135,7 @@ export default function Docentes() {
       </div>
 
       {mensaje && <div className="alerta-exito">{mensaje}</div>}
-      {passwordGenerada && (
-        <div style={{
-          background: '#fefce8', border: '1px solid #fde047',
-          padding: '10px 16px', borderRadius: '6px',
-          fontSize: '13px', color: '#854d0e', marginBottom: '1rem'
-        }}>
-          <strong>Comparte esto con el docente — </strong>{passwordGenerada}
-          <br /><span style={{ fontSize: '11px' }}>El docente deberá cambiarla en su primer ingreso.</span>
-        </div>
-      )}
+      {passwordGenerada && <AvisoPassword {...passwordGenerada} onCerrar={() => setPasswordGenerada(null)} />}
       {error && <div className="alerta-error">{error}</div>}
 
       {/* Formulario */}
@@ -224,9 +236,15 @@ export default function Docentes() {
               {
                 clave: 'acciones', titulo: 'Acciones',
                 render: d => d.estatus ? (
-                  <button className="btn-peligro" onClick={() => handleBaja(d.id)}>
-                    Dar de baja
-                  </button>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '96px' }}>
+                    <button className="btn-secundario" style={{ fontSize: '12px', whiteSpace: 'normal', lineHeight: 1.25, padding: '6px 8px' }}
+                      onClick={() => handleRestablecer(d)}>
+                      Restablecer contraseña
+                    </button>
+                    <button className="btn-peligro" onClick={() => handleBaja(d.id)}>
+                      Dar de baja
+                    </button>
+                  </div>
                 ) : '—',
               },
             ]}

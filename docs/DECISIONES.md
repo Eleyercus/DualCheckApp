@@ -20,6 +20,7 @@
 | 16 | Nombre del producto: **DualCheck UT**; metodología XP con "iteraciones" | Pedido explícito del cliente/equipo |
 | 17 | Se mantiene `administradores` aunque no se use, a la espera de decidir | No tocar esquema verificado sin acuerdo |
 | 18 | No se corrigen aún los errores de lint preexistentes | No afectan ejecución; prioridad baja |
+| 19 | "Restablecer contraseña" genera una temporal aleatoria en vez de volver a la inicial | La matrícula y el apellido + 123 son fáciles de adivinar; la temporal se entrega en persona y se cambia al entrar |
 
 ## Convenciones de documentación
 
