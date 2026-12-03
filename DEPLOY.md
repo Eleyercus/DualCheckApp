@@ -4,7 +4,9 @@ Instala DualCheck UT en la computadora de la universidad que hará de servidor e
 
 - Cambia cada `<...>` por tu valor. No guardes contraseñas reales en este archivo ni las subas a GitHub.
 - Cada bloque es un comando. Cópialos uno por uno.
-- Errores conocidos de Windows y su solución: [`docs/DESPLIEGUE_Y_WINDOWS.md`](docs/DESPLIEGUE_Y_WINDOWS.md).
+- Errores conocidos y su solución: [Solución de problemas](docs/SOLUCION_DE_PROBLEMAS.md) y [Trampas de Windows y PowerShell](docs/DESPLIEGUE_Y_WINDOWS.md).
+- Después de instalar, la operación diaria (respaldos, cambios de configuración, actualizaciones) está en el [Manual de operación](docs/MANUAL_DE_OPERACION.md).
+- Probado en Windows 10 Pro y Windows 11 con PowerShell 5.1.
 
 Hay dos formas de instalar. Haz **una** de las dos:
 
@@ -39,6 +41,30 @@ Las contraseñas no se ven al escribirlas y no quedan en el registro de la insta
 4. **Qué IP usarán los demás equipos.** Detecta las de la PC y propone primero la que tiene salida a la red.
 5. **La contraseña de tu usuario de Windows**, para que la app arranque aunque nadie inicie sesión.
 
+### Antes de ejecutarlo
+
+1. **IP del servidor.** Revisa si ya es fija:
+
+   ```powershell
+   Get-NetIPInterface -AddressFamily IPv4 -ConnectionState Connected | Select-Object InterfaceAlias, Dhcp
+   ```
+
+   `Dhcp = Disabled` indica IP fija. Aun así, pide a TI que confirme que esa IP está reservada o fuera del rango del DHCP, para que no se la asignen a otro equipo. No configures una IP fija por tu cuenta sin que TI te la autorice.
+
+2. **Puertos libres.** Si la PC ya da otros servicios, revisa que nadie use los puertos de la app. Si el comando no muestra nada, están libres:
+
+   ```powershell
+   Get-NetTCPConnection -State Listen -LocalPort 3001,5173,3306 -ErrorAction SilentlyContinue | Select-Object LocalPort, OwningProcess
+   ```
+
+3. **winget.** El script instala lo que falte con `winget`. Revisa si responde:
+
+   ```powershell
+   winget --version
+   ```
+
+   En **Windows 10** es común que no lo encuentre en PowerShell como administrador aunque esté instalado. El script lo busca solo, así que puedes continuar. Si no hay `winget` en absoluto (por ejemplo, la Store está bloqueada), instala a mano Git, Node.js LTS y MySQL 8 desde sus sitios oficiales; el script detecta que ya están y continúa.
+
 ### Cómo ejecutarlo
 
 1. Abre PowerShell **como administrador**.
@@ -61,17 +87,21 @@ Si ya tienes el repo clonado, también puedes ejecutar `C:\DualCheckApp\scripts\
 - El script se detiene con un mensaje y guarda el registro en `C:\Users\<tu usuario>\dualcheck_instalacion_<fecha>.log`.
 - Corrige lo que indique y vuelve a ejecutarlo: los pasos ya hechos se saltan.
 - Si `winget` no puede instalar MySQL, instálalo con MySQL Installer (paso 1 de la instalación manual) y vuelve a ejecutar el script.
+- Mensajes como `[PM2][ERROR] Process or Namespace ... not found`, `npm warn install-scripts` o `Tarball download average speed` son normales. La lista completa está en [Solución de problemas, sección 8](docs/SOLUCION_DE_PROBLEMAS.md#8-problemas-durante-la-instalación).
 
 ### Al terminar
 
 Haz a mano lo que el script no puede hacer:
 
-- Confirmar con TI la IP fija.
-- La prueba de reinicio del paso 8.
-- Crear el periodo real (paso 10).
-- Copiar los respaldos fuera de la PC.
+1. **Prueba de reinicio:** reinicia la PC, espera 2 minutos y abre la app desde otro equipo.
+2. **Prueba desde otros equipos de la red**, incluido el del administrador. Si no abre, revisa [Solución de problemas, sección 3](docs/SOLUCION_DE_PROBLEMAS.md#3-la-aplicación-no-abre): suele ser un proxy o una red separada que TI debe abrir.
+3. **Confirmar con TI** la IP fija del servidor y la del equipo de estudiantes.
+4. **Restricción del equipo de estudiantes** (paso 11), si ya se conoce su IP.
+5. **Crear el periodo real** (paso 10).
+6. **Copiar los respaldos** fuera de la PC.
+7. **Llenar la [Ficha del servidor](docs/FICHA_DEL_SERVIDOR.md)** y resguardar las contraseñas.
 
-Como pm2 quedó instalado desde una sesión de administrador, los comandos `pm2 list` y `pm2 logs` se ejecutan en **PowerShell como administrador**.
+Los comandos de pm2 se ejecutan en **PowerShell como administrador** y con `.cmd` (`pm2.cmd list`, `pm2.cmd logs`): así funcionan aunque Windows tenga bloqueada la ejecución de scripts.
 
 ---
 
@@ -104,7 +134,7 @@ powercfg /change standby-timeout-ac 0
 powercfg /hibernate off
 ```
 
-Instala Git, Node.js LTS y MySQL 8.0. Con `winget` es un comando por programa:
+Instala Git, Node.js LTS y MySQL 8. Con `winget` es un comando por programa. En Windows 10, si `winget` no se reconoce, mira la sección *Antes de ejecutarlo* de la instalación automática:
 
 ```powershell
 winget install Git.Git
@@ -125,11 +155,13 @@ Si no hay `winget`, descarga los instaladores:
 
 Al configurar MySQL, elige y **anota** la contraseña de `root`.
 
-Deja el servicio de MySQL en inicio **automático**. Si queda en "Manual", después de un reinicio la base no arranca y la app falla:
+Deja el servicio de MySQL en inicio **automático**. Si queda en "Manual", después de un reinicio la base no arranca y la app falla. El nombre del servicio depende de la versión (`MySQL80`, `MySQL84` o `MySQL`):
 
 ```powershell
-Set-Service MySQL80 -StartupType Automatic
+Get-Service MySQL* | Set-Service -StartupType Automatic
 ```
+
+`winget install Oracle.MySQL` instala solo los programas, sin configurar el servidor ni crear el servicio. Si `Get-Service MySQL*` no muestra nada, usa la instalación automática (que lo configura) o MySQL Installer.
 
 Cierra esta ventana de administrador.
 
@@ -155,10 +187,10 @@ git clone https://github.com/Eleyercus/DualCheckApp.git C:\DualCheckApp
 
 ## 4. Crear la base de datos
 
-Agrega MySQL al PATH de esta ventana:
+Agrega MySQL al PATH de esta ventana (toma la carpeta de la versión instalada):
 
 ```powershell
-$env:Path += ";C:\Program Files\MySQL\MySQL Server 8.0\bin"
+$env:Path += ";" + (Get-ChildItem 'C:\Program Files\MySQL\MySQL Server *\bin' | Select-Object -Last 1).FullName
 ```
 
 Crea la base y las tablas desde `schema.sql`. En PowerShell no funciona `mysql < archivo.sql`; se usa `source`:
@@ -225,7 +257,7 @@ Comprueba que responde. Debe decir "Servidor DualCheck funcionando correctamente
 Invoke-RestMethod http://localhost:3001/
 ```
 
-Si falla, revisa el log: `pm2 logs dualcheck-api --lines 50`.
+Si falla, revisa el log: `pm2 logs dualcheck-api --lines 50`. Si PowerShell dice que la ejecución de scripts está deshabilitada, escribe `pm2.cmd` en lugar de `pm2`.
 
 ## 6. Frontend (cliente web)
 
@@ -294,7 +326,7 @@ Crea el script de respaldo:
 ```powershell
 @'
 $destino = "C:\Respaldos\dualcheck_$(Get-Date -Format yyyy-MM-dd_HHmm).sql"
-& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe" --defaults-extra-file=C:\DualCheckApp\respaldo.cnf --single-transaction --no-tablespaces --default-character-set=utf8mb4 --databases dualcheck_db --result-file=$destino
+& "C:\Program Files\MySQL\MySQL Server <VERSION>\bin\mysqldump.exe" --defaults-extra-file=C:\DualCheckApp\respaldo.cnf --single-transaction --no-tablespaces --default-character-set=utf8mb4 --databases dualcheck_db --result-file=$destino
 Get-ChildItem C:\Respaldos\dualcheck_*.sql | Where-Object LastWriteTime -lt (Get-Date).AddDays(-30) | Remove-Item
 '@ | Set-Content -Encoding ascii C:\DualCheckApp\respaldo.ps1
 ```
@@ -368,21 +400,25 @@ Haz un respaldo (paso 9) antes de actualizar. Si el cambio trae una migración (
 
 ## Comandos útiles
 
+Escribe `pm2.cmd` si PowerShell bloquea `pm2`. La referencia completa está en el [Manual de operación](docs/MANUAL_DE_OPERACION.md).
+
 ```powershell
-pm2 list
+pm2.cmd list
 ```
 
 ```powershell
-pm2 logs dualcheck-api --lines 50
+pm2.cmd logs dualcheck-api --lines 50
 ```
 
 ```powershell
-pm2 restart all --update-env
+pm2.cmd restart all --update-env
 ```
 
 | Síntoma | Qué revisar |
 |---|---|
 | `Access denied for user 'dualcheck'@'localhost'` | La contraseña de `server\.env` debe ser la misma que la del paso 4 |
 | La app abre pero no deja iniciar sesión | `VITE_API_URL` en `client\.env.production`; recompila con `pnpm build` |
-| No abre desde otro equipo | Firewall del paso 7 y firewall de la red (TI) |
-| Después de reiniciar la PC no funciona | Que el servicio `MySQL80` esté en automático y que exista la tarea "DualCheck arranque" |
+| No abre desde otro equipo | Firewall del paso 7, firewall de la red (TI), proxy del navegador o red separada |
+| Después de reiniciar la PC no funciona | Que el servicio de MySQL (`Get-Service MySQL*`) esté en automático y que la tarea "DualCheck arranque" exista y tenga la contraseña de Windows vigente |
+
+Más casos en [Solución de problemas](docs/SOLUCION_DE_PROBLEMAS.md).
