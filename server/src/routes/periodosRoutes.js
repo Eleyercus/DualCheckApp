@@ -1,6 +1,6 @@
 const express = require('express')
 const router = express.Router()
-const { verificarToken, soloAdmin } = require('../middleware/auth')
+const { verificarToken, soloAdmin, adminOVinculacion } = require('../middleware/auth')
 const {
   getPeriodos,
   getPeriodoActivo,
@@ -9,7 +9,8 @@ const {
   cerrarPeriodo
 } = require('../controllers/periodosController')
 
-router.get('/', verificarToken, soloAdmin, getPeriodos)
+// Vinculación solo consulta la lista (selector de periodo en Estudiantes)
+router.get('/', verificarToken, adminOVinculacion, getPeriodos)
 router.get('/activo', verificarToken, getPeriodoActivo)
 router.post('/', verificarToken, soloAdmin, crearPeriodo)
 router.patch('/:id/estatus', verificarToken, soloAdmin, cambiarEstatusPeriodo)

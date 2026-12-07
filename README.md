@@ -10,7 +10,7 @@ La aplicación funciona dentro de la red local de la universidad y no depende de
 
 | Documento | Para quién | Contenido |
 |---|---|---|
-| [Manual de usuario](docs/MANUAL_DE_USUARIO.md) | Administradores, docentes y estudiantes | Uso de la aplicación por perfil, ciclo de un cuatrimestre, preguntas frecuentes |
+| [Manual de usuario](docs/MANUAL_DE_USUARIO.md) | Administradores, vinculación, docentes y estudiantes | Uso de la aplicación por perfil, ciclo de un cuatrimestre, preguntas frecuentes |
 | [Manual de instalación](DEPLOY.md) | Responsable técnico | Instalación del servidor en Windows (automática con script o manual) |
 | [Manual de operación](docs/MANUAL_DE_OPERACION.md) | Responsable técnico y TI | Configuración, respaldos y restauración, cuentas, cambios frecuentes, actualizaciones, mantenimiento |
 | [Solución de problemas](docs/SOLUCION_DE_PROBLEMAS.md) | Administradores, responsable técnico y TI | Diagnóstico por síntoma y significado de cada mensaje de error |
@@ -24,7 +24,7 @@ La aplicación funciona dentro de la red local de la universidad y no depende de
 
 ## Funcionalidades
 
-- Tres perfiles con permisos separados: **administrador**, **docente** y **estudiante**.
+- Cuatro perfiles con permisos separados: **administrador**, **vinculación** (registro y edición de estudiantes), **docente** y **estudiante**.
 - Inicio de sesión con JWT, bloqueo tras 5 intentos fallidos y cambio de contraseña obligatorio en el primer ingreso.
 - Periodos de 13 semanas con un solo periodo activo; la semana actual se calcula automáticamente.
 - Registro de estudiantes individual o por carga masiva desde Excel, con control de requisitos documentales.

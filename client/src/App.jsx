@@ -4,6 +4,7 @@ import Login from './pages/Login'
 import AdminDashboard from './pages/admin/Dashboard'
 import DocenteDashboard from './pages/docente/Dashboard'
 import EstudianteDashboard from './pages/estudiante/Dashboard'
+import VinculacionDashboard from './pages/vinculacion/Dashboard'
 
 // Protege rutas según perfil
 const RutaProtegida = ({ children, perfil }) => {
@@ -23,6 +24,11 @@ function App() {
           <Route path="/admin" element={
             <RutaProtegida perfil="administrador">
               <AdminDashboard />
+            </RutaProtegida>
+          } />
+          <Route path="/vinculacion" element={
+            <RutaProtegida perfil="vinculacion">
+              <VinculacionDashboard />
             </RutaProtegida>
           } />
           <Route path="/docente" element={

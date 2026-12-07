@@ -42,7 +42,7 @@ JOIN estudiantes e ON emp.id_estudiante = e.id
 JOIN usuarios u ON e.id_usuario = u.id
 WHERE u.correo LIKE '%@alumno.seed.local';
 
--- 4) Estudiantes y docentes sembrados
+-- 4) Estudiantes, docentes y cuenta de vinculación sembrados
 DELETE e FROM estudiantes e
 JOIN usuarios u ON e.id_usuario = u.id
 WHERE u.correo LIKE '%@alumno.seed.local';
@@ -51,7 +51,11 @@ DELETE d FROM docentes d
 JOIN usuarios u ON d.id_usuario = u.id
 WHERE u.correo LIKE '%@seed.local' AND u.correo NOT LIKE '%@alumno.seed.local';
 
--- 5) Usuarios sembrados (estudiantes y docentes) — el dominio %seed.local
+DELETE v FROM personal_vinculacion v
+JOIN usuarios u ON v.id_usuario = u.id
+WHERE u.correo LIKE '%@seed.local';
+
+-- 5) Usuarios sembrados (estudiantes, docentes y vinculación) — el dominio %seed.local
 --    cubre tanto @seed.local (docentes) como @alumno.seed.local (estudiantes)
 DELETE FROM usuarios WHERE correo LIKE '%seed.local';
 

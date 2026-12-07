@@ -18,12 +18,13 @@ Universidad Tecnológica de Cadereyta (UTCAD)
 2. [Conceptos básicos](#2-conceptos-básicos)
 3. [Acceso al sistema](#3-acceso-al-sistema)
 4. [Perfil administrador](#4-perfil-administrador)
-5. [Perfil docente asesor](#5-perfil-docente-asesor)
-6. [Perfil estudiante](#6-perfil-estudiante)
-7. [Ciclo de trabajo de un cuatrimestre](#7-ciclo-de-trabajo-de-un-cuatrimestre)
-8. [Limitaciones conocidas y cómo resolverlas](#8-limitaciones-conocidas-y-cómo-resolverlas)
-9. [Preguntas frecuentes](#9-preguntas-frecuentes)
-10. [Glosario](#10-glosario)
+5. [Perfil Vinculación](#5-perfil-vinculación)
+6. [Perfil docente asesor](#6-perfil-docente-asesor)
+7. [Perfil estudiante](#7-perfil-estudiante)
+8. [Ciclo de trabajo de un cuatrimestre](#8-ciclo-de-trabajo-de-un-cuatrimestre)
+9. [Limitaciones conocidas y cómo resolverlas](#9-limitaciones-conocidas-y-cómo-resolverlas)
+10. [Preguntas frecuentes](#10-preguntas-frecuentes)
+11. [Glosario](#11-glosario)
 
 ---
 
@@ -43,6 +44,7 @@ La aplicación funciona dentro de la **red local de la universidad**. No requier
 | Perfil | Quién lo usa | Qué hace |
 |---|---|---|
 | **Administrador** | Coordinación de estadías | Configura periodos, registra estudiantes y docentes, asigna asesores, aprueba correcciones y genera reportes |
+| **Vinculación** | Personal del área de Vinculación | Inicia el proceso de estadía: registra estudiantes (uno por uno o desde Excel), edita sus datos, requisitos y empresa |
 | **Docente asesor** | Profesores asesores | Valida a sus estudiantes asignados, registra la asistencia semanal y solicita correcciones |
 | **Estudiante** | Alumnos en estadía | Confirma su asistencia semanal desde el equipo autorizado de la universidad |
 
@@ -111,7 +113,7 @@ La nueva contraseña debe:
 
 ### 3.4 Bloqueo por intentos fallidos
 
-Después de **5 intentos fallidos** la cuenta se bloquea durante **15 minutos** y aparece el mensaje *"Cuenta bloqueada temporalmente. Intenta más tarde."* Pasado ese tiempo se desbloquea sola. Si el usuario no recuerda su contraseña, el administrador puede restablecerla (sección 4.4.6), lo que también desbloquea la cuenta.
+Después de **5 intentos fallidos** la cuenta se bloquea durante **15 minutos** y aparece el mensaje *"Cuenta bloqueada temporalmente. Intenta más tarde."* Pasado ese tiempo se desbloquea sola. Si el usuario no recuerda su contraseña, el administrador puede restablecerla (secciones 4.3.4, 4.4.3 y 4.8), lo que también desbloquea la cuenta.
 
 ### 3.5 Duración de la sesión
 
@@ -130,13 +132,14 @@ El sistema no envía correos de recuperación. Acude con la coordinación de est
 
 ### 4.1 Panel principal
 
-El menú lateral tiene seis secciones:
+El menú lateral tiene siete secciones:
 
 | Sección | Para qué sirve |
 |---|---|
 | **Periodos** | Crear y administrar los cuatrimestres |
 | **Estudiantes** | Registrar estudiantes, revisar requisitos y administrar su acceso |
 | **Docentes** | Registrar asesores y administrar su acceso |
+| **Vinculación** | Crear y administrar las cuentas del personal de Vinculación |
 | **Asignaciones** | Vincular estudiantes con docentes asesores |
 | **Correcciones** | Aprobar o rechazar solicitudes de semanas pasadas |
 | **Reportes** | Descargar reportes en PDF o Excel |
@@ -217,7 +220,7 @@ Cada estudiante cargado puede entrar con su **correo personal** y su **matrícul
 4. **Datos de estadía (opcional):** empresa, responsable, RFC, dirección, etc.
 5. Haz clic en **Guardar estudiante**.
 
-> Revisa bien los datos antes de guardar: hoy **no se pueden editar** los datos personales ni los de la empresa desde la aplicación (ver sección 8).
+Si algún dato quedó mal, se corrige después desde el detalle del estudiante con el botón **Editar** (4.3.4).
 
 #### 4.3.4 Detalle del estudiante
 
@@ -225,6 +228,8 @@ El botón **Ver detalle** abre la ficha del estudiante, donde se puede:
 
 | Acción | Descripción |
 |---|---|
+| **Editar** (Datos personales) | Corregir matrícula, nombre, correo, grupo, carrera, teléfonos, dirección o sexo. El correo personal es también el usuario de acceso del estudiante; su contraseña no cambia |
+| **Editar** (Datos de la empresa) | Capturar o corregir la empresa, el responsable, el RFC y demás datos de la estadía |
 | **Guardar requisitos** | Marcar o desmarcar los documentos entregados |
 | **Guardar estatus** | Cambiar el estatus del estudiante (tabla siguiente) |
 | **Dar de baja al estudiante** | Quita el acceso y cancela su asignación activa |
@@ -307,15 +312,41 @@ Solo se procesan solicitudes **pendientes**. Toda aprobación y rechazo queda re
 | **Por docente** | Estudiantes del docente con una columna por semana: registrado (✓), pendiente (·) o sin registro (-) |
 | **Por estudiante** | Las 13 semanas del estudiante: registro del docente, confirmación del estudiante y estado final |
 
+### 4.8 Personal de Vinculación
+
+En la sección **Vinculación** el administrador crea las cuentas del personal que registra a los estudiantes.
+
+1. Haz clic en **+ Nueva cuenta**.
+2. Escribe nombre(s), apellido paterno y correo institucional (obligatorios) y apellido materno.
+3. Guarda. El sistema genera una **contraseña inicial aleatoria** y la muestra una sola vez en el aviso amarillo, con el botón **Copiar**. La persona deberá cambiarla en su primer ingreso.
+
+Desde la tabla también se puede **Restablecer contraseña**, **Dar de baja** (la persona ya no puede entrar) y **Reactivar** una cuenta dada de baja.
+
 ---
 
-## 5. Perfil docente asesor
+## 5. Perfil Vinculación
 
-### 5.1 Mis estudiantes
+El personal de Vinculación inicia el proceso de estadía de los estudiantes. Al entrar ve un panel con una sola sección, **Estudiantes**, que funciona igual que la del administrador (4.3) con estas acciones:
+
+| Puede | No puede (lo hace el administrador) |
+|---|---|
+| Ver la tabla de estudiantes por periodo, buscar y filtrar | Cambiar el estatus ni dar de baja a un estudiante |
+| Registrar estudiantes uno por uno (4.3.3) | Restablecer la contraseña de un estudiante |
+| Cargar estudiantes desde Excel y descargar la plantilla (4.3.2) | Asignar asesores, administrar docentes o periodos |
+| Editar datos personales y datos de la empresa (4.3.4) | Resolver correcciones ni descargar reportes |
+| Marcar los requisitos entregados | |
+
+Cuando un estudiante tiene los tres requisitos completos, el administrador ya puede asignarle asesor.
+
+---
+
+## 6. Perfil docente asesor
+
+### 6.1 Mis estudiantes
 
 Al entrar se muestra la lista **Mis estudiantes** del periodo activo, con tarjetas de resumen: estudiantes asignados, asignaciones validadas y pendientes de validar.
 
-### 5.2 Validar una asignación
+### 6.2 Validar una asignación
 
 Antes de registrar asistencia, confirma que cada estudiante te corresponde:
 
@@ -324,7 +355,7 @@ Antes de registrar asistencia, confirma que cada estudiante te corresponde:
 
 Si un estudiante no te corresponde, **no lo valides** y avisa a la coordinación de estadías para que corrija la asignación.
 
-### 5.3 Registrar la asistencia semanal
+### 6.3 Registrar la asistencia semanal
 
 1. Haz clic en **Registrar asistencia** junto al estudiante.
 2. Se muestran las 13 semanas. La semana en curso aparece marcada como **Actual**.
@@ -338,7 +369,7 @@ Reglas:
 - Las semanas futuras están bloqueadas.
 - Cada semana se registra una sola vez.
 
-### 5.4 Solicitar una corrección
+### 6.4 Solicitar una corrección
 
 Si no registraste una semana que ya pasó:
 
@@ -348,7 +379,7 @@ Si no registraste una semana que ya pasó:
 
 La solicitud llega al administrador. Mientras está pendiente no se puede enviar otra para la misma semana. Cuando el administrador la aprueba, la semana queda registrada y el estudiante ya puede confirmarla.
 
-### 5.5 Recomendaciones
+### 6.5 Recomendaciones
 
 - Registra la asistencia **cada semana**, durante la semana en curso, para no depender de correcciones.
 - El panel está diseñado para computadora; en celular se puede usar, pero la vista no está optimizada.
@@ -356,13 +387,13 @@ La solicitud llega al administrador. Mientras está pendiente no se puede enviar
 
 ---
 
-## 6. Perfil estudiante
+## 7. Perfil estudiante
 
-### 6.1 Dónde se usa
+### 7.1 Dónde se usa
 
 Si la universidad configuró un **equipo autorizado para estudiantes**, solo podrás entrar desde ese equipo. Desde otro equipo aparecerá: *"El acceso de estudiantes solo está permitido desde el equipo autorizado en la universidad."*
 
-### 6.2 Confirmar tu asistencia
+### 7.2 Confirmar tu asistencia
 
 1. Inicia sesión con tu correo personal y tu contraseña.
 2. Se muestran tu asesor, el periodo, la semana actual, tus asistencias validadas y las pendientes.
@@ -375,7 +406,7 @@ Si la universidad configuró un **equipo autorizado para estudiantes**, solo pod
 | Naranja | Pendiente de tu confirmación |
 | Gris | Tu asesor todavía no la registra |
 
-### 6.3 Mensajes que puedes ver
+### 7.3 Mensajes que puedes ver
 
 | Mensaje | Qué significa | Qué hacer |
 |---|---|---|
@@ -384,7 +415,7 @@ Si la universidad configuró un **equipo autorizado para estudiantes**, solo pod
 | *El docente aún no ha registrado la asistencia de esta semana* | Tu asesor no ha registrado esa semana | Espera o avisa a tu asesor |
 | *Ya confirmaste tu asistencia esta semana* | Esa semana ya estaba confirmada | Nada; ya quedó |
 
-### 6.4 Cierre automático de la sesión
+### 7.4 Cierre automático de la sesión
 
 Para proteger tu cuenta en el equipo compartido:
 
@@ -395,14 +426,14 @@ Al terminar, haz clic en **Salir**.
 
 ---
 
-## 7. Ciclo de trabajo de un cuatrimestre
+## 8. Ciclo de trabajo de un cuatrimestre
 
 | Momento | Responsable | Actividad |
 |---|---|---|
 | Antes de iniciar | Administrador | Confirmar con coordinación las fechas oficiales. Cerrar el periodo anterior. Crear y activar el periodo nuevo. |
 | Antes de iniciar | Administrador | Registrar docentes nuevos y entregarles su contraseña inicial. |
-| Antes de iniciar | Administrador | Cargar a los estudiantes desde Excel y revisar los errores por fila. |
-| Al recibir documentos | Administrador | Actualizar los requisitos de cada estudiante. |
+| Antes de iniciar | Vinculación / Administrador | Cargar a los estudiantes desde Excel y revisar los errores por fila. |
+| Al recibir documentos | Vinculación / Administrador | Actualizar los requisitos y datos de empresa de cada estudiante. |
 | Semana 1 | Administrador | Asignar asesores a todos los estudiantes con requisitos completos. |
 | Semana 1 | Docente | Validar sus asignaciones. |
 | Cada semana | Docente | Registrar la asistencia de la semana actual. |
@@ -413,14 +444,12 @@ Al terminar, haz clic en **Salir**.
 
 ---
 
-## 8. Limitaciones conocidas y cómo resolverlas
+## 9. Limitaciones conocidas y cómo resolverlas
 
 Estas funciones aún no existen en la aplicación. Mientras se desarrollan, se resuelven así:
 
 | Limitación | Cómo resolverlo hoy |
 |---|---|
-| No se pueden editar los datos personales de un estudiante | Si el error impide el acceso (correo mal escrito), se corrige en la base de datos con apoyo del responsable técnico. Ver el [Manual de operación](MANUAL_DE_OPERACION.md). |
-| No se pueden editar los datos de la empresa después del alta | Igual que el punto anterior |
 | No se pueden editar ni eliminar periodos | Revisar las fechas antes de guardar. Si hay un error, solicitar la corrección al responsable técnico antes de que inicien los registros. |
 | No se puede reactivar a un docente dado de baja | Solicitar el cambio al responsable técnico |
 | No hay carga masiva de docentes | Registrarlos uno por uno |
@@ -430,7 +459,7 @@ Estas funciones aún no existen en la aplicación. Mientras se desarrollan, se r
 
 ---
 
-## 9. Preguntas frecuentes
+## 10. Preguntas frecuentes
 
 **¿Por qué no aparece un estudiante para asignar?**
 Le faltan requisitos, está dado de baja o ya tiene una asignación activa. Revisa su detalle en Estudiantes.
@@ -452,7 +481,7 @@ No. La aplicación solo funciona dentro de la red de la universidad.
 
 ---
 
-## 10. Glosario
+## 11. Glosario
 
 | Término | Definición |
 |---|---|

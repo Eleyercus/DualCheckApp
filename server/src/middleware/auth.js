@@ -59,4 +59,13 @@ const soloEstudiante = (req, res, next) => {
   next()
 }
 
-module.exports = { verificarToken, soloAdmin, soloDocente, soloEstudiante }
+// Administrador o personal de Vinculación: gestión de estudiantes (registro,
+// carga masiva, edición de datos y requisitos)
+const adminOVinculacion = (req, res, next) => {
+  if (!['administrador', 'vinculacion'].includes(req.usuario.perfil)) {
+    return res.status(403).json({ error: 'Acceso restringido a administración y vinculación.' })
+  }
+  next()
+}
+
+module.exports = { verificarToken, soloAdmin, soloDocente, soloEstudiante, adminOVinculacion }

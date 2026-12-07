@@ -20,13 +20,13 @@ USE dualcheck_db;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- ── usuarios ─────────────────────────────────────────────────────────────
--- Base de autenticación común a los tres perfiles.
+-- Base de autenticación común a los cuatro perfiles.
 DROP TABLE IF EXISTS `usuarios`;
 CREATE TABLE `usuarios` (
   `id` int NOT NULL AUTO_INCREMENT,
   `correo` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `password_hash` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `perfil` enum('administrador','docente','estudiante') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `perfil` enum('administrador','docente','estudiante','vinculacion') COLLATE utf8mb4_unicode_ci NOT NULL,
   `estatus` tinyint(1) DEFAULT '1',
   `intentos_fallidos` int DEFAULT '0',
   `bloqueado_hasta` datetime DEFAULT NULL,
@@ -48,6 +48,22 @@ CREATE TABLE `administradores` (
   PRIMARY KEY (`id`),
   KEY `id_usuario` (`id_usuario`),
   CONSTRAINT `administradores_ibfk_1` FOREIGN KEY (`id_usuario`) REFERENCES `usuarios` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ── personal_vinculacion ─────────────────────────────────────────────────
+-- Perfil del personal del área de Vinculación: registra a los estudiantes
+-- (individual y carga masiva), edita sus datos y requisitos. Lo da de alta el
+-- administrador.
+DROP TABLE IF EXISTS `personal_vinculacion`;
+CREATE TABLE `personal_vinculacion` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `id_usuario` int NOT NULL,
+  `nombre` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `apellido_p` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `apellido_m` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `id_usuario` (`id_usuario`),
+  CONSTRAINT `personal_vinculacion_ibfk_1` FOREIGN KEY (`id_usuario`) REFERENCES `usuarios` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── docentes ─────────────────────────────────────────────────────────────

@@ -8,12 +8,13 @@ SPA React (Vite) que consume una API REST Express sobre MySQL. Despliegue en red
 Navegador (React SPA, :5173) --HTTP/JSON + Bearer JWT--> Express (:3001) --mysql2--> MySQL (dualcheck_db)
 ```
 
-## Modelo de datos (`server/schema.sql`, 9 tablas)
+## Modelo de datos (`server/schema.sql`, 10 tablas)
 
 | Tabla | Propósito |
 |---|---|
-| `usuarios` | Credenciales y perfil (`administrador`/`docente`/`estudiante`), `intentos_fallidos`, `bloqueado_hasta`, `requiere_cambio_password` |
+| `usuarios` | Credenciales y perfil (`administrador`/`docente`/`estudiante`/`vinculacion`), `intentos_fallidos`, `bloqueado_hasta`, `requiere_cambio_password` |
 | `administradores` | Existe en el esquema pero **ningún controlador la usa** (decidir si se elimina) |
+| `personal_vinculacion` | Nombre del personal de Vinculación, FK única a `usuarios` |
 | `docentes` | Datos del asesor, FK a `usuarios` |
 | `estudiantes` | Matrícula, datos, requisitos `req_*`, estatus, FK a `usuarios` |
 | `empresas_estadia` | Empresa donde el estudiante realiza la estadía |
@@ -28,18 +29,19 @@ El primer administrador lo crea el instalador del servidor, o `server/scripts/cr
 
 ## API (prefijo `/api`)
 
-Salvo indicación, requiere JWT y perfil administrador.
+Salvo indicación, requiere JWT y perfil administrador. `adminOVinculacion` (en `middleware/auth.js`) permite administrador **o** vinculación.
 
 - **auth**: `POST /auth/login` (público), `POST /auth/cambiar-password`, `GET /auth/requiere-cambio`
-- **estudiantes**: `GET /?periodo=activo|<id>|todos` (por defecto `activo`: con asignación en el periodo activo más pendientes de asignar), `GET /plantilla` (Excel para carga masiva), `GET /:id`, `POST /`, `POST /carga-masiva` (multer, campo `archivo`, Excel; detecta la fila de encabezados y acepta nombres alternativos de columna), `PATCH /:id/requisitos|empresa|estatus-especial|baja|restablecer-password`
+- **estudiantes** (admin o vinculación, salvo estatus/baja/contraseña que son solo admin): `GET /?periodo=activo|<id>|todos` (por defecto `activo`: con asignación en el periodo activo más pendientes de asignar), `GET /plantilla` (Excel para carga masiva), `GET /:id`, `POST /`, `POST /carga-masiva` (multer, campo `archivo`, Excel; detecta la fila de encabezados y acepta nombres alternativos de columna), `PATCH /:id/datos` (datos personales; actualiza también `usuarios.correo`, valida matrícula y correo únicos, registra `ACTUALIZAR_DATOS_ESTUDIANTE`), `PATCH /:id/requisitos|empresa` (empresa registra `ACTUALIZAR_EMPRESA`); solo admin: `PATCH /:id/estatus-especial|baja|restablecer-password`
 - **docentes**: `GET /`, `POST /`, `PATCH /:id/baja|restablecer-password` (no hay carga masiva: brecha de RF-07)
-- **restablecer-password** (estudiantes y docentes; lógica en `server/src/utils/password.js`): genera una contraseña temporal de 8 caracteres (letras y números, sin caracteres que se confunden), la devuelve una sola vez al administrador, desbloquea la cuenta y deja `requiere_cambio_password = 1`. Responde 400 si la cuenta está dada de baja. Registra `RESTABLECER_PASSWORD` en la bitácora sin la contraseña.
+- **vinculacion** (solo admin): `GET /`, `POST /` (contraseña inicial aleatoria, se devuelve una vez), `PATCH /:id/baja|reactivar|restablecer-password`
+- **restablecer-password** (estudiantes, docentes y vinculación; lógica en `server/src/utils/password.js`): genera una contraseña temporal de 8 caracteres (letras y números, sin caracteres que se confunden), la devuelve una sola vez al administrador, desbloquea la cuenta y deja `requiere_cambio_password = 1`. Responde 400 si la cuenta está dada de baja. Registra `RESTABLECER_PASSWORD` en la bitácora sin la contraseña.
 - **asignaciones**: `GET /`, `GET /sin-asesor`, `GET /docentes-activos`, `POST /`, `PATCH /:id/cancelar|concluir`
 - **asistencia**
   - docente: `GET /mis-estudiantes`, `GET /asignacion/:id`, `PATCH /asignacion/:id/validar`, `POST /asignacion/:id/semana/:semana/docente`, `POST /asignacion/:id/semana/:semana/solicitar-correccion`
   - admin: `GET /solicitudes-pendientes`, `PATCH /solicitudes/:id_bitacora/aprobar|rechazar`
   - estudiante (con `restringirIPEstudiante`): `GET /mi-asistencia`, `POST /asignacion/:id/semana/:semana/estudiante`
-- **periodos**: `GET /`, `GET /activo` (cualquier perfil autenticado), `POST /`, `PATCH /:id/estatus`, `PATCH /:id/cerrar` (body `confirmacion` = nombre exacto; concluye sus asignaciones activas y lo desactiva, sin borrar datos)
+- **periodos**: `GET /` (admin o vinculación), `GET /activo` (cualquier perfil autenticado), `POST /`, `PATCH /:id/estatus`, `PATCH /:id/cerrar` (body `confirmacion` = nombre exacto; concluye sus asignaciones activas y lo desactiva, sin borrar datos)
 - **reportes**: `GET /opciones`; `/estudiante/:id/periodo/:id`, `/docente/:id/periodo/:id`, `/periodo/:id`, cada uno con `/excel` y `/pdf`
 - `GET /` (raíz, sin /api) es el health check; `GET /api/protegida` es una ruta de prueba solo admin.
 
@@ -58,11 +60,12 @@ Salvo indicación, requiere JWT y perfil administrador.
 ## Frontend
 
 - `AuthContext` guarda token/perfil/correo en `localStorage`; `api.js` adjunta el Bearer y, ante 401/403 fuera de `/auth/login`, limpia sesión y redirige a `/`.
-- Panel por perfil: admin (Dashboard, Estudiantes, Docentes, Asignaciones, Periodos, Reportes, Correcciones), docente (Dashboard), estudiante (Dashboard táctil).
+- Panel por perfil: admin (Dashboard, Estudiantes, Docentes, Vinculación, Asignaciones, Periodos, Reportes, Correcciones), vinculación (`pages/vinculacion/Dashboard.jsx`: reutiliza `admin/Estudiantes.jsx` con `esAdmin={false}`, que oculta estatus, bajas y contraseñas), docente (Dashboard), estudiante (Dashboard táctil).
+- `<PanelLayout />`: menú lateral y encabezado comunes de los paneles de admin y vinculación.
 - Tablas del admin: `<TablaDatos />` (orden por columna y paginación de 10/25/50/100 filas) sobre el resultado de `useFiltro`. Listas largas de estudiantes y docentes en formularios: `<SelectBusqueda />` (react-select).
 - Búsqueda y filtros: `useFiltro(datos, { buscarEn, filtros })` + `<BarraFiltros />` + `<SinResultadosFiltro />`; clases CSS `.barra-herramientas`, `.buscador`, `.filtro-select`, `.btn-limpiar-filtros`, `.contador-resultados`, `.sin-resultados`, `.stat-card-clicable` en `client/src/index.css`.
 - Deuda conocida de lint: `cargar` usado antes de su declaración (regla react-hooks/immutability) en ~13 archivos; no afecta la ejecución.
 
 ## Datos de prueba
 
-`seed_datos_prueba.js` es idempotente: crea periodo, docentes, estudiantes y escenarios SEED001–014 (incluye una solicitud de corrección pendiente). Todo con correos `@seed.local` / `@alumno.seed.local`; `limpiar_datos_prueba.sql` los elimina.
+`seed_datos_prueba.js` es idempotente: crea periodo, una cuenta de vinculación (`vinculacion@seed.local` / `vinculacion123`), docentes, estudiantes y escenarios SEED001–014 (incluye una solicitud de corrección pendiente). Todo con correos `@seed.local` / `@alumno.seed.local`; `limpiar_datos_prueba.sql` los elimina.

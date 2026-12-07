@@ -240,6 +240,79 @@ const crearEstudiante = async (req, res) => {
   }
 }
 
+// Edición de datos personales. El correo personal también es el usuario de
+// inicio de sesión, así que se actualiza en ambas tablas en la misma transacción.
+// La contraseña no cambia.
+const actualizarDatos = async (req, res) => {
+  const { id } = req.params
+  const {
+    matricula, nombre, apellido_p, apellido_m, grupo, generacion,
+    abrev_carrera, carrera, programa, telefono_celular, telefono_casa,
+    direccion, colonia, cp, sexo, correo_personal
+  } = recortar(req.body)
+
+  if (!matricula || !nombre || !apellido_p || !correo_personal) {
+    return res.status(400).json({ error: 'Matrícula, nombre, apellido paterno y correo personal son requeridos' })
+  }
+  if (!CORREO_VALIDO.test(correo_personal)) {
+    return res.status(400).json({ error: 'El correo personal no tiene un formato válido' })
+  }
+  if (sexo && !['M', 'F'].includes(sexo)) {
+    return res.status(400).json({ error: 'El sexo debe ser M o F' })
+  }
+
+  try {
+    const [actual] = await db.query(
+      'SELECT e.id_usuario, e.matricula, u.correo FROM estudiantes e JOIN usuarios u ON e.id_usuario = u.id WHERE e.id = ?',
+      [id]
+    )
+    if (actual.length === 0) return res.status(404).json({ error: 'Estudiante no encontrado' })
+    const { id_usuario } = actual[0]
+
+    const [correoOcupado] = await db.query('SELECT id FROM usuarios WHERE correo = ? AND id <> ?', [correo_personal, id_usuario])
+    if (correoOcupado.length > 0) return res.status(400).json({ error: 'El correo ya está registrado por otra cuenta' })
+    const [matriculaOcupada] = await db.query('SELECT id FROM estudiantes WHERE matricula = ? AND id <> ?', [matricula, id])
+    if (matriculaOcupada.length > 0) return res.status(400).json({ error: `La matrícula ${matricula} ya está registrada` })
+
+    const conn = await db.getConnection()
+    try {
+      await conn.beginTransaction()
+      await conn.query(`
+        UPDATE estudiantes SET
+          matricula = ?, nombre = ?, apellido_p = ?, apellido_m = ?, correo_personal = ?,
+          grupo = ?, generacion = ?, abrev_carrera = ?, carrera = ?, programa = ?,
+          telefono_celular = ?, telefono_casa = ?, direccion = ?, colonia = ?, cp = ?, sexo = ?
+        WHERE id = ?
+      `, [
+        matricula, nombre, apellido_p, apellido_m || null, correo_personal,
+        grupo || null, generacion || null, abrev_carrera || null, carrera || null, programa || null,
+        telefono_celular || null, telefono_casa || null, direccion || null, colonia || null, cp || null,
+        sexo || null, id
+      ])
+      await conn.query('UPDATE usuarios SET correo = ? WHERE id = ?', [correo_personal, id_usuario])
+
+      const cambios = []
+      if (actual[0].matricula !== matricula) cambios.push(`matrícula ${actual[0].matricula} → ${matricula}`)
+      if (actual[0].correo !== correo_personal) cambios.push(`correo ${actual[0].correo} → ${correo_personal}`)
+      await conn.query(
+        'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',
+        [req.usuario.id, 'ACTUALIZAR_DATOS_ESTUDIANTE', 'estudiantes',
+          `Datos personales actualizados para estudiante ${matricula}${cambios.length ? ` (${cambios.join(', ')})` : ''}`]
+      )
+      await conn.commit()
+    } catch (err) {
+      await conn.rollback()
+      throw err
+    } finally {
+      conn.release()
+    }
+
+    res.json({ mensaje: 'Datos del estudiante actualizados correctamente' })
+  } catch (error) {
+    responderError(res, error, 'actualizando datos del estudiante')
+  }
+}
+
 const actualizarRequisitos = async (req, res) => {
   const { id } = req.params
   const { req_datos_estadia, req_carta_no_adeudo, req_carta_servicios } = req.body
@@ -308,6 +381,11 @@ const actualizarEmpresa = async (req, res) => {
         giro || null, tamano || null, regimen_juridico || null
       ])
     }
+
+    await db.query(
+      'INSERT INTO bitacora (id_usuario, accion, entidad_afectada, detalle) VALUES (?, ?, ?, ?)',
+      [req.usuario.id, 'ACTUALIZAR_EMPRESA', 'empresas_estadia', `Datos de empresa actualizados para estudiante ${id}`]
+    )
 
     res.json({ mensaje: 'Datos de empresa actualizados correctamente' })
   } catch (error) {
@@ -520,6 +598,6 @@ const bajaEstudiante = async (req, res) => {
 
 module.exports = {
   getEstudiantes, getEstudiante, crearEstudiante,
-  actualizarRequisitos, actualizarEmpresa, actualizarEstatusEspecial,
+  actualizarDatos, actualizarRequisitos, actualizarEmpresa, actualizarEstatusEspecial,
   cargaMasiva, bajaEstudiante, descargarPlantilla
 }
