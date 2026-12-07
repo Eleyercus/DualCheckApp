@@ -1,5 +1,6 @@
 -- RESET TOTAL antes de producción.
--- Borra TODA la información operativa (periodos, docentes, estudiantes,
+-- Borra TODA la información operativa (periodos, docentes, personal de
+-- vinculación, estudiantes,
 -- asignaciones, asistencia y bitácora) sin importar si viene del seed
 -- (@seed.local) o de pruebas manuales — todo lo que hay hoy es ficticio.
 --
@@ -19,6 +20,7 @@ DELETE FROM asignaciones;
 DELETE FROM empresas_estadia;
 DELETE FROM estudiantes;
 DELETE FROM docentes;
+DELETE FROM personal_vinculacion;
 DELETE FROM periodos;
 DELETE FROM usuarios WHERE perfil <> 'administrador';
 
@@ -37,6 +39,7 @@ ALTER TABLE asignaciones AUTO_INCREMENT = 1;
 ALTER TABLE empresas_estadia AUTO_INCREMENT = 1;
 ALTER TABLE estudiantes AUTO_INCREMENT = 1;
 ALTER TABLE docentes AUTO_INCREMENT = 1;
+ALTER TABLE personal_vinculacion AUTO_INCREMENT = 1;
 ALTER TABLE periodos AUTO_INCREMENT = 1;
 ALTER TABLE usuarios AUTO_INCREMENT = 1;
 
@@ -44,6 +47,7 @@ ALTER TABLE usuarios AUTO_INCREMENT = 1;
 SELECT
   (SELECT COUNT(*) FROM usuarios)      AS usuarios_restantes,
   (SELECT COUNT(*) FROM docentes)      AS docentes,
+  (SELECT COUNT(*) FROM personal_vinculacion) AS vinculacion,
   (SELECT COUNT(*) FROM estudiantes)   AS estudiantes,
   (SELECT COUNT(*) FROM periodos)      AS periodos,
   (SELECT COUNT(*) FROM asignaciones)  AS asignaciones,

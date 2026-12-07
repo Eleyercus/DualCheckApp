@@ -1,7 +1,8 @@
 /**
  * Script de siembra de datos de prueba para DualCheck UT.
  *
- * Crea un periodo activo (si no existe uno), 4 docentes, 14 estudiantes con
+ * Crea un periodo activo (si no existe uno), 1 cuenta de Vinculación
+ * (vinculacion@seed.local / vinculacion123), 4 docentes, 14 estudiantes con
  * distintos estatus/requisitos, 10 asignaciones docente-estudiante, semanas
  * de asistencia ya registradas (para simular uso cotidiano), y 3 solicitudes
  * de corrección en distintos estados (PENDIENTE, APROBADA, RECHAZADA) para
@@ -141,6 +142,26 @@ async function obtenerOCrearDocente(conn, d) {
     [usuarioResult.insertId, d.nombre, d.apellido_p, d.apellido_m, d.programa_educativo]
   )
   return { id: docenteResult.insertId, correo, passwordInicial, esNuevo: true }
+}
+
+// Cuenta de prueba del perfil Vinculación (registra y edita estudiantes)
+const VINCULACION = { nombre: 'Laura', apellido_p: 'Mendoza', apellido_m: 'Rios', correo: `vinculacion@${DOMINIO_SEED}`, password: 'vinculacion123' }
+
+async function obtenerOCrearVinculacion(conn) {
+  const v = VINCULACION
+  const [existe] = await conn.query('SELECT id FROM usuarios WHERE correo = ?', [v.correo])
+  if (existe.length > 0) return { correo: v.correo, esNuevo: false }
+
+  const passwordHash = await bcrypt.hash(v.password, 10)
+  const [usuarioResult] = await conn.query(
+    'INSERT INTO usuarios (correo, password_hash, perfil, requiere_cambio_password) VALUES (?, ?, ?, ?)',
+    [v.correo, passwordHash, 'vinculacion', 0]
+  )
+  await conn.query(
+    'INSERT INTO personal_vinculacion (id_usuario, nombre, apellido_p, apellido_m) VALUES (?, ?, ?, ?)',
+    [usuarioResult.insertId, v.nombre, v.apellido_p, v.apellido_m]
+  )
+  return { correo: v.correo, esNuevo: true }
 }
 
 async function obtenerOCrearEstudiante(conn, e, matricula) {
@@ -303,6 +324,11 @@ async function main() {
     const semanaActual = calcularSemanaActual(periodo.fecha_inicio)
     console.log(`→ Semana actual calculada del periodo: ${semanaActual}\n`)
 
+    // Vinculación
+    const vinc = await obtenerOCrearVinculacion(conn)
+    console.log(`Cuenta de Vinculación: ${vinc.esNuevo ? '✓ creada' : '· ya existía'} — ${vinc.correo}` +
+      (vinc.esNuevo ? ` — password: ${VINCULACION.password}` : '') + '\n')
+
     // Docentes
     console.log('Creando docentes...')
     const docentes = []
@@ -423,6 +449,7 @@ async function main() {
     }
 
     console.log('\n✅ Listo. Resumen de credenciales de prueba:')
+    console.log(`   Vinculación: ${VINCULACION.correo} / ${VINCULACION.password}`)
     console.log('   Docentes: correo mostrado arriba / password mostrado arriba (si eran nuevos)')
     console.log('   Estudiantes: correo mostrado arriba / password = su matrícula (SEED001, SEED002, ...)')
     console.log('\n   Para revisar la solicitud PENDIENTE ahora mismo: entra como administrador → Correcciones.')

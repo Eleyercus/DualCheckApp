@@ -19,6 +19,7 @@ export default function Login() {
       const res = await api.post('/auth/login', { correo, password })
       await login(res.data.token, res.data.perfil, correo)
       if (res.data.perfil === 'administrador') navigate('/admin')
+      else if (res.data.perfil === 'vinculacion') navigate('/vinculacion')
       else if (res.data.perfil === 'docente') navigate('/docente')
       else if (res.data.perfil === 'estudiante') navigate('/estudiante')
     } catch (err) {

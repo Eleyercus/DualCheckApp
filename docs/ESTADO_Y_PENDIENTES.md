@@ -48,6 +48,7 @@ Los datos concretos de la instalación (IP, responsables, resguardo de credencia
 - Respaldo diario de la base (RNF-14), creado por el instalador.
 - Instalación en el servidor de la universidad (2026-12-03).
 - Correcciones del instalador encontradas durante la instalación: `winget` en Windows 10, servicio de MySQL y mensajes con `pm2.cmd`.
+- Perfil **Vinculación**: registra estudiantes (individual y carga masiva), edita sus datos, requisitos y empresa; el admin administra sus cuentas. Incluye la edición de datos de estudiantes y de su empresa (QA-04). Migración para bases existentes: `server/scripts/migrar_perfil_vinculacion.js` (la corre el instalador al actualizar).
 - Documentación formal: [Manual de usuario](MANUAL_DE_USUARIO.md), [Manual de operación](MANUAL_DE_OPERACION.md), [Solución de problemas](SOLUCION_DE_PROBLEMAS.md) y [Ficha del servidor](FICHA_DEL_SERVIDOR.md).
 
 ## Pendientes de producto
@@ -58,7 +59,6 @@ Detalle de cada hallazgo en la [auditoría del 2026-12-03](auditorias/AUDITORIA_
 
 | Pendiente | Referencia |
 |---|---|
-| Editar datos de estudiantes y de su empresa | QA-04 |
 | Editar o eliminar periodos (la fecha de inicio decide la semana de todos) | QA-05 |
 | Administrar administradores desde la app (alta, baja, cambio de contraseña) | Auditoría §4 |
 

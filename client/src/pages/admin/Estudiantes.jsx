@@ -28,15 +28,119 @@ const FORM_INICIAL = {
   grupo: '', generacion: '', abrev_carrera: '', carrera: '',
   programa: '', telefono_celular: '', telefono_casa: '',
   direccion: '', colonia: '', cp: '', sexo: '', correo_personal: '',
-  req_datos_estadia: false, req_carta_no_adeudo: false, req_carta_servicitos: false,
+  req_datos_estadia: false, req_carta_no_adeudo: false, req_carta_servicios: false,
   nombre_estadia: '', nombre_empresa: '', rfc: '', nombre_responsable: '',
   puesto_responsable: '', emp_direccion: '', emp_colonia: '', emp_cp: '',
   emp_telefono: '', emp_correo: '', giro: '', tamano: '', regimen_juridico: ''
 }
 
+// Campos de los formularios de alta y edición
+const CAMPOS_DATOS = [
+  { key: 'matricula', label: 'Matrícula *', req: true },
+  { key: 'correo_personal', label: 'Correo personal *', req: true },
+  { key: 'nombre', label: 'Nombre(s) *', req: true },
+  { key: 'apellido_p', label: 'Apellido paterno *', req: true },
+  { key: 'apellido_m', label: 'Apellido materno' },
+  { key: 'grupo', label: 'Grupo' },
+  { key: 'generacion', label: 'Generación' },
+  { key: 'abrev_carrera', label: 'Abrev. carrera' },
+  { key: 'carrera', label: 'Carrera', full: true },
+  { key: 'programa', label: 'Programa educativo', full: true },
+  { key: 'telefono_celular', label: 'Tel. celular' },
+  { key: 'telefono_casa', label: 'Tel. casa' },
+  { key: 'direccion', label: 'Dirección', full: true },
+  { key: 'colonia', label: 'Colonia' },
+  { key: 'cp', label: 'C.P.' },
+]
+
+const CAMPOS_EMPRESA = [
+  { key: 'nombre_estadia', label: 'Nombre de la estadía', full: true },
+  { key: 'nombre_empresa', label: 'Nombre de la empresa', full: true },
+  { key: 'rfc', label: 'RFC de la empresa' },
+  { key: 'nombre_responsable', label: 'Nombre del responsable' },
+  { key: 'puesto_responsable', label: 'Puesto del responsable' },
+  { key: 'giro', label: 'Giro' },
+  { key: 'tamano', label: 'Tamaño' },
+  { key: 'regimen_juridico', label: 'Régimen jurídico' },
+  { key: 'emp_direccion', label: 'Dirección empresa', full: true },
+  { key: 'emp_colonia', label: 'Colonia' },
+  { key: 'emp_cp', label: 'C.P.' },
+  { key: 'emp_telefono', label: 'Teléfono' },
+  { key: 'emp_correo', label: 'Correo empresa' },
+]
+
+// Copia los valores del estudiante a un formulario (null → '')
+const valoresDe = (e, campos) => Object.fromEntries(campos.map(({ key }) => [key, e[key] ?? '']))
+
+// Inputs de un grupo de campos sobre un objeto de formulario
+function CamposFormulario({ campos, valores, onCambio }) {
+  return campos.map(({ key, label, req, full }) => (
+    <div key={key} className="form-campo" style={full ? { gridColumn: '1 / -1' } : {}}>
+      <label className="form-label">{label}</label>
+      <input className="form-input" value={valores[key]}
+        onChange={ev => onCambio({ ...valores, [key]: ev.target.value })}
+        placeholder={key === 'correo_personal' ? 'alumno@gmail.com' : ''}
+        required={!!req} />
+    </div>
+  ))
+}
+
+function SelectSexo({ valor, onCambio }) {
+  return (
+    <div className="form-campo">
+      <label className="form-label">Sexo</label>
+      <select className="form-input" value={valor} onChange={ev => onCambio(ev.target.value)}>
+        <option value="">Seleccionar</option>
+        <option value="M">Masculino</option>
+        <option value="F">Femenino</option>
+      </select>
+    </div>
+  )
+}
+
 // ─── Componente Detalle (separado para poder usar hooks) ────────────────────
-function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, onBaja, onCambiarEstatus, onRestablecerPassword, passwordTemporal, onCerrarPassword, mensaje, error }) {
+function DetalleEstudiante({ estudiante: e, esAdmin, onVolver, onActualizarRequisitos, onGuardarDatos, onGuardarEmpresa, onBaja, onCambiarEstatus, onRestablecerPassword, passwordTemporal, onCerrarPassword, mensaje, error }) {
   const [estatusLocal, setEstatusLocal] = useState(e.estatus_especial || 'activo')
+  // Sección en edición: null, 'datos' o 'empresa'
+  const [editando, setEditando] = useState(null)
+  const [formEdicion, setFormEdicion] = useState({})
+  const [guardando, setGuardando] = useState(false)
+
+  const editar = (seccion) => {
+    setFormEdicion(seccion === 'datos'
+      ? { ...valoresDe(e, CAMPOS_DATOS), correo_personal: e.correo_personal || e.correo || '', sexo: e.sexo || '' }
+      : valoresDe(e, CAMPOS_EMPRESA))
+    setEditando(seccion)
+  }
+
+  const guardarEdicion = async (ev) => {
+    ev.preventDefault()
+    setGuardando(true)
+    const ok = await (editando === 'datos' ? onGuardarDatos : onGuardarEmpresa)(e.id, formEdicion)
+    setGuardando(false)
+    if (ok) setEditando(null)
+  }
+
+  const botonesEdicion = (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '1rem' }}>
+      <button type="button" className="btn-secundario" onClick={() => setEditando(null)} disabled={guardando}>Cancelar</button>
+      <button type="submit" className="btn-primario" disabled={guardando}>{guardando ? 'Guardando...' : 'Guardar cambios'}</button>
+    </div>
+  )
+
+  const botonEditar = (seccion) => (
+    <button type="button" className="btn-secundario" style={{ fontSize: '12px', padding: '4px 10px' }}
+      onClick={() => editar(seccion)} disabled={editando !== null}>
+      <i className="ti ti-pencil" aria-hidden="true" /> Editar
+    </button>
+  )
+
+  const tituloCard = (texto, seccion) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px' }}>
+      <h3 style={{ fontSize: '13px', fontWeight: '600', color: 'var(--verde-oscuro)' }}>{texto}</h3>
+      {editando !== seccion && botonEditar(seccion)}
+    </div>
+  )
   const [reqLocal, setReqLocal] = useState({
     req_datos_estadia: !!e.req_datos_estadia,
     req_carta_no_adeudo: !!e.req_carta_no_adeudo,
@@ -74,19 +178,29 @@ function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, on
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
 
         {/* Datos personales */}
-        <div className="card">
-          <h3 style={{ fontSize: '13px', fontWeight: '600', color: 'var(--verde-oscuro)', marginBottom: '12px' }}>
-            Datos personales
-          </h3>
-          {[
+        <div className="card" style={editando === 'datos' ? { gridColumn: '1 / -1' } : {}}>
+          {tituloCard('Datos personales', 'datos')}
+          {editando === 'datos' ? (
+            <form onSubmit={guardarEdicion}>
+              <div className="form-grid">
+                <CamposFormulario campos={CAMPOS_DATOS} valores={formEdicion} onCambio={setFormEdicion} />
+                <SelectSexo valor={formEdicion.sexo} onCambio={v => setFormEdicion({ ...formEdicion, sexo: v })} />
+              </div>
+              <p style={{ fontSize: '11px', color: 'var(--texto-muted)', marginTop: '10px' }}>
+                El correo personal también es el usuario con el que el estudiante inicia sesión. Su contraseña no cambia.
+              </p>
+              {botonesEdicion}
+            </form>
+          ) : [
             ['Matrícula', e.matricula],
             ['Correo personal', e.correo_personal || e.correo],
             ['Carrera', e.carrera || '—'],
+            ['Programa', e.programa || '—'],
             ['Grupo', e.grupo || '—'],
             ['Generación', e.generacion || '—'],
             ['Tel. celular', e.telefono_celular || '—'],
             ['Tel. casa', e.telefono_casa || '—'],
-            ['Dirección', e.direccion ? `${e.direccion}, ${e.colonia}, C.P. ${e.cp}` : '—'],
+            ['Dirección', e.direccion ? [e.direccion, e.colonia, e.cp && `C.P. ${e.cp}`].filter(Boolean).join(', ') : '—'],
             ['Sexo', e.sexo === 'M' ? 'Masculino' : e.sexo === 'F' ? 'Femenino' : '—'],
           ].map(([label, valor]) => (
             <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '0.5px solid #f3f4f6' }}>
@@ -137,10 +251,15 @@ function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, on
 
         {/* Datos empresa */}
         <div className="card" style={{ gridColumn: '1 / -1' }}>
-          <h3 style={{ fontSize: '13px', fontWeight: '600', color: 'var(--verde-oscuro)', marginBottom: '12px' }}>
-            Datos de la empresa / estadía
-          </h3>
-          {e.nombre_empresa ? (
+          {tituloCard('Datos de la empresa / estadía', 'empresa')}
+          {editando === 'empresa' ? (
+            <form onSubmit={guardarEdicion}>
+              <div className="form-grid">
+                <CamposFormulario campos={CAMPOS_EMPRESA} valores={formEdicion} onCambio={setFormEdicion} />
+              </div>
+              {botonesEdicion}
+            </form>
+          ) : (e.nombre_empresa || e.nombre_estadia) ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
               {[
                 ['Nombre estadía', e.nombre_estadia],
@@ -151,6 +270,7 @@ function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, on
                 ['Giro', e.giro],
                 ['Tamaño', e.tamano],
                 ['Régimen', e.regimen_juridico],
+                ['Dirección', [e.emp_direccion, e.emp_colonia, e.emp_cp && `C.P. ${e.emp_cp}`].filter(Boolean).join(', ')],
                 ['Tel. empresa', e.emp_telefono],
                 ['Correo empresa', e.emp_correo],
               ].filter(([, valor]) => valor).map(([label, valor]) => (
@@ -162,13 +282,13 @@ function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, on
             </div>
           ) : (
             <p style={{ fontSize: '12px', color: 'var(--texto-muted)' }}>
-              No hay datos de empresa registrados aún.
+              No hay datos de empresa registrados aún. Usa “Editar” para capturarlos.
             </p>
           )}
         </div>
 
         {/* Estatus: las bajas quitan el acceso y cancelan la asignación; reincorporar lo restaura */}
-        <div className="card" style={{ gridColumn: '1 / -1', borderTop: '3px solid var(--dorado)' }}>
+        {esAdmin && <div className="card" style={{ gridColumn: '1 / -1', borderTop: '3px solid var(--dorado)' }}>
           <h3 style={{ fontSize: '13px', fontWeight: '600', color: 'var(--verde-oscuro)', marginBottom: '10px' }}>
             Estatus del estudiante
           </h3>
@@ -193,10 +313,10 @@ function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, on
           <p style={{ fontSize: '11px', color: 'var(--texto-muted)', marginTop: '8px' }}>
             Baja y Baja por reprobación quitan el acceso y cancelan su asignación activa. Activo y Reincorporado restauran el acceso; el reincorporado queda pendiente de asignar asesor.
           </p>
-        </div>
+        </div>}
 
         {/* Acceso: restablecer contraseña olvidada */}
-        {e.estatus ? (
+        {esAdmin && e.estatus ? (
           <div className="card" style={{ gridColumn: '1 / -1' }}>
             <h3 style={{ fontSize: '13px', fontWeight: '600', color: 'var(--verde-oscuro)', marginBottom: '10px' }}>
               Acceso al sistema
@@ -217,7 +337,8 @@ function DetalleEstudiante({ estudiante: e, onVolver, onActualizarRequisitos, on
 }
 
 // ─── Componente principal ───────────────────────────────────────────────────
-export default function Estudiantes({ periodoInicial = 'activo' }) {
+// esAdmin = false en el panel de Vinculación: oculta estatus, bajas y contraseñas
+export default function Estudiantes({ periodoInicial = 'activo', esAdmin = true }) {
   const [estudiantes, setEstudiantes] = useState([])
   const [periodos, setPeriodos] = useState([])
   const [periodoVista, setPeriodoVista] = useState(String(periodoInicial))
@@ -316,6 +437,29 @@ export default function Estudiantes({ periodoInicial = 'activo' }) {
     } catch { setError('Error actualizando requisitos') }
   }
 
+  // Devuelven true si se guardó, para que el detalle salga del modo edición
+  const handleGuardarDatos = async (id, datos) => {
+    limpiar()
+    try {
+      const res = await api.patch(`/estudiantes/${id}/datos`, datos)
+      await abrirDetalle(id)
+      setMensaje(res.data.mensaje)
+      cargar()
+      return true
+    } catch (err) { setError(err.response?.data?.error || 'Error al guardar los datos'); return false }
+  }
+
+  const handleGuardarEmpresa = async (id, datos) => {
+    limpiar()
+    try {
+      const res = await api.patch(`/estudiantes/${id}/empresa`, datos)
+      await abrirDetalle(id)
+      setMensaje(res.data.mensaje)
+      cargar()
+      return true
+    } catch (err) { setError(err.response?.data?.error || 'Error al guardar los datos de empresa'); return false }
+  }
+
   const handleBaja = async (id) => {
     if (!confirm('¿Confirmas dar de baja a este estudiante?')) return
     limpiar()
@@ -407,7 +551,11 @@ export default function Estudiantes({ periodoInicial = 'activo' }) {
   if (vista === 'detalle' && estudianteDetalle) {
     return (
       <DetalleEstudiante
+        key={estudianteDetalle.id}
         estudiante={estudianteDetalle}
+        esAdmin={esAdmin}
+        onGuardarDatos={handleGuardarDatos}
+        onGuardarEmpresa={handleGuardarEmpresa}
         mensaje={mensaje}
         error={error}
         onVolver={() => { setVista('lista'); setEstudianteDetalle(null); limpiar() }}
@@ -457,40 +605,8 @@ export default function Estudiantes({ periodoInicial = 'activo' }) {
         {tabForm === 'datos' && (
           <div className="card">
             <div className="form-grid">
-              {[
-                { key: 'matricula', label: 'Matrícula *', req: true },
-                { key: 'correo_personal', label: 'Correo personal *', req: true },
-                { key: 'nombre', label: 'Nombre(s) *', req: true },
-                { key: 'apellido_p', label: 'Apellido paterno *', req: true },
-                { key: 'apellido_m', label: 'Apellido materno' },
-                { key: 'grupo', label: 'Grupo' },
-                { key: 'generacion', label: 'Generación' },
-                { key: 'abrev_carrera', label: 'Abrev. carrera' },
-                { key: 'carrera', label: 'Carrera', full: true },
-                { key: 'programa', label: 'Programa educativo', full: true },
-                { key: 'telefono_celular', label: 'Tel. celular' },
-                { key: 'telefono_casa', label: 'Tel. casa' },
-                { key: 'direccion', label: 'Dirección', full: true },
-                { key: 'colonia', label: 'Colonia' },
-                { key: 'cp', label: 'C.P.' },
-              ].map(({ key, label, req, full }) => (
-                <div key={key} className="form-campo" style={full ? { gridColumn: '1 / -1' } : {}}>
-                  <label className="form-label">{label}</label>
-                  <input className="form-input" value={form[key]}
-                    onChange={e => setForm({ ...form, [key]: e.target.value })}
-                    placeholder={key === 'correo_personal' ? 'alumno@gmail.com' : ''}
-                    required={!!req} />
-                </div>
-              ))}
-              <div className="form-campo">
-                <label className="form-label">Sexo</label>
-                <select className="form-input" value={form.sexo}
-                  onChange={e => setForm({ ...form, sexo: e.target.value })}>
-                  <option value="">Seleccionar</option>
-                  <option value="M">Masculino</option>
-                  <option value="F">Femenino</option>
-                </select>
-              </div>
+              <CamposFormulario campos={CAMPOS_DATOS} valores={form} onCambio={setForm} />
+              <SelectSexo valor={form.sexo} onCambio={v => setForm({ ...form, sexo: v })} />
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
               <button type="button" className="btn-primario" onClick={() => validarDatosPersonales() && setTabForm('requisitos')}>
@@ -561,27 +677,7 @@ export default function Estudiantes({ periodoInicial = 'activo' }) {
               Opcional — se puede completar después cuando el alumno proporcione los datos de su empresa.
             </p>
             <div className="form-grid">
-              {[
-                { key: 'nombre_estadia', label: 'Nombre de la estadía', full: true },
-                { key: 'nombre_empresa', label: 'Nombre de la empresa', full: true },
-                { key: 'rfc', label: 'RFC de la empresa' },
-                { key: 'nombre_responsable', label: 'Nombre del responsable' },
-                { key: 'puesto_responsable', label: 'Puesto del responsable' },
-                { key: 'giro', label: 'Giro' },
-                { key: 'tamano', label: 'Tamaño' },
-                { key: 'regimen_juridico', label: 'Régimen jurídico' },
-                { key: 'emp_direccion', label: 'Dirección empresa', full: true },
-                { key: 'emp_colonia', label: 'Colonia' },
-                { key: 'emp_cp', label: 'C.P.' },
-                { key: 'emp_telefono', label: 'Teléfono' },
-                { key: 'emp_correo', label: 'Correo empresa' },
-              ].map(({ key, label, full }) => (
-                <div key={key} className="form-campo" style={full ? { gridColumn: '1 / -1' } : {}}>
-                  <label className="form-label">{label}</label>
-                  <input className="form-input" value={form[key]}
-                    onChange={e => setForm({ ...form, [key]: e.target.value })} />
-                </div>
-              ))}
+              <CamposFormulario campos={CAMPOS_EMPRESA} valores={form} onCambio={setForm} />
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1rem' }}>
               <button type="button" className="btn-secundario" onClick={() => setTabForm('requisitos')}>← Anterior</button>
